@@ -42,6 +42,9 @@ pub fn build_resolver(tsconfig_path: Option<&Path>) -> Resolver {
     let options = ResolveOptions {
         tsconfig,
         prefer_relative: true,
+        // Preserve logical path prefixes so macOS /var -> /private/var and symlinked
+        // project roots match graph, suppression, and deprecation cache keys.
+        symlinks: false,
         extensions: vec![
             ".ts".into(),
             ".tsx".into(),
@@ -360,5 +363,36 @@ mod tests {
             .cycle
             .iter()
             .any(|p| p.ends_with("C.ts")));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn detects_cycles_inside_symlinked_directory() {
+        use std::os::unix::fs::symlink;
+
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let real_dir = std::env::temp_dir().join(format!("tscheck-circ-real-{nanos}"));
+        let link_dir = std::env::temp_dir().join(format!("tscheck-circ-link-{nanos}"));
+        fs::create_dir_all(&real_dir).unwrap();
+        symlink(&real_dir, &link_dir).unwrap();
+
+        let file_a = link_dir.join("A.ts");
+        let file_b = link_dir.join("B.ts");
+        fs::write(&file_a, "export * from \"./B.js\";\nexport const a = 1;\n").unwrap();
+        fs::write(&file_b, "import { a } from \"./A.js\";\nexport const b = 2;\n").unwrap();
+
+        let files = vec![
+            file_a.to_string_lossy().to_string(),
+            file_b.to_string_lossy().to_string(),
+        ];
+        let result = check_circular_files(&files, "test-pkg", None, None);
+
+        let _ = fs::remove_file(&link_dir);
+        let _ = fs::remove_dir_all(&real_dir);
+
+        assert_eq!(result.circular_dependencies.len(), 1);
     }
 }
