@@ -302,16 +302,23 @@ pub fn check_circular_files(
             continue;
         };
         let norm = normalize_path_str(&path);
-        let sup_text = custom_suppressions
-            .and_then(|m| m.get(file).or_else(|| m.get(&norm)))
-            .map(String::as_str)
-            .unwrap_or(&source);
-        suppressions.insert(norm.clone(), CommentSuppressionMap::from_source(sup_text));
-
         let line_index = LineIndex::new(&source);
         let alloc = Allocator::default();
         let source_type = SourceType::from_path(&path).unwrap_or_else(|_| SourceType::ts());
         let parsed = Parser::new(&alloc, &source, source_type).parse();
+
+        let sup_map = if let Some(custom_text) = custom_suppressions
+            .and_then(|m| m.get(file).or_else(|| m.get(&norm)))
+        {
+            let sup_alloc = Allocator::default();
+            let sup_parsed = Parser::new(&sup_alloc, custom_text, source_type).parse();
+            let sup_index = LineIndex::new(custom_text);
+            CommentSuppressionMap::from_program(&sup_parsed.program, custom_text, &sup_index)
+        } else {
+            CommentSuppressionMap::from_program(&parsed.program, &source, &line_index)
+        };
+        suppressions.insert(norm.clone(), sup_map);
+
         let edges = extract_import_edges(&path, &source, &line_index, &resolver, &parsed.program);
         graph.insert(norm, edges);
     }

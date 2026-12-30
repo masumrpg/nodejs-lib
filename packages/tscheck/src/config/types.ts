@@ -278,6 +278,17 @@ export interface CircularDependency {
 }
 
 /**
+ * Discovered syntax/parse error record reported by the AST parser.
+ */
+export interface ParseError {
+  file: string;
+  line: number;
+  column: number;
+  message: string;
+  package: string;
+}
+
+/**
  * Scan results for an individual workspace / package.
  */
 export interface WorkspaceScanResult {
@@ -288,6 +299,7 @@ export interface WorkspaceScanResult {
   unusedCount: number;
   anyCount: number;
   circularCount: number;
+  parseErrorsCount?: number;
 }
 
 /**
@@ -302,6 +314,7 @@ export interface AuditReport {
     totalUnusedItems: number;
     totalAnyUsages: number;
     totalCircularDependencies: number;
+    totalParseErrors?: number;
     suppressedCount: number;
     fixedCount: number;
     filesScanned: number;
@@ -312,6 +325,7 @@ export interface AuditReport {
   unusedItems: UnusedItem[];
   anyUsages: AnyTypeUsage[];
   circularDependencies: CircularDependency[];
+  parseErrors?: ParseError[];
   workspaces: WorkspaceScanResult[];
   reportFiles?: {
     json?: string;

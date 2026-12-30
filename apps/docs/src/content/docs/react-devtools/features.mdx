@@ -1,0 +1,89 @@
+---
+title: Features & Collectors
+sidebar:
+  label: Features & Collectors
+  order: 3
+description: Detailed guide to all 8 tabs, privacy redaction, storage cleaner, 8-handle resizing, performance budgets, and diagnostics export/import.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## Performance Overview
+
+The **Overview** tab brings runtime health together in one view:
+
+- Live FPS trend chart, average/worst frame time, jank frames, and severe drop counters.
+- Long tasks, Largest Contentful Paint (LCP), Cumulative Layout Shift (CLS), and Interaction to Next Paint (INP).
+- JS heap usage (where supported by the browser) and live DOM node count.
+- **Environment Card**: React version, browser label, viewport and DPR, online status, active route/router hint, and registered state store previews.
+- **Slow & Large Resources**: `PerformanceObserver('resource')` view sorted by slowest or largest asset timing (JS, CSS, images, fonts).
+- **Session Compare**: save a baseline snapshot before an optimization and inspect live deltas (`improved` / `regressed` / `unchanged`) for score, FPS, frame time, jank, long tasks, renders, wasted renders, network requests, and errors.
+- **Performance Advisor**: health score (0-100) with prioritized optimization tips.
+
+## Components, Fiber Tree & Render Timeline
+
+Inside the **Components** tab, three sub-views share live render instrumentation:
+
+- **Advice**: powered by `react-scan@0.5.7`, displaying render counts, unnecessary renders, average/max timing, prop/state/context change reasons, render outlines toggle, and targeted advice.
+- **Tree**: safe read-only React Fiber snapshot (`maxDepth: 3`, `maxNodes: 400`) that skips the DevTools Shadow DOM and formats values via `serializeArg`.
+- **Timeline**: per-component render history correlated with user interactions.
+
+## Network & Privacy Redaction
+
+The **Network** tab records `fetch` and `XMLHttpRequest` metadata:
+
+- Captures method, URL, status, duration, transfer size, content type, initiator (`fetch`/`xhr`), active route, and error message.
+- Filters: `All`, `Errors`, `Slow`, `Fetch`, and `XHR`.
+- One-click **Copy URL** and redacted **Copy cURL**.
+
+<Aside type="caution" title="Metadata Only">
+Request and response bodies are never buffered or stored. Sensitive headers (`Authorization`, `Cookie`, `Set-Cookie`, `X-API-Key`, `Proxy-Authorization`, `X-Auth-Token`) are automatically replaced with `[REDACTED]` in the UI, cURL output, diagnostics JSON, and AI reports.
+</Aside>
+
+## Unified Timeline
+
+The **Timeline** tab merges every collector into a single chronological stream: long tasks, FPS drops, slow renders, network errors/slow requests, console errors, route navigations, user interactions, and budget alerts. Filter by event category to trace cause and effect across interactions.
+
+## Storage & Cookie Cleaner
+
+Built for manual testing workflows, the **Storage** tab inspects and cleans browser persistence APIs without leaving the page:
+
+- **Cookies** (read/delete non-`HttpOnly` cookies; `HttpOnly` limitation is noted clearly in the UI).
+- **`localStorage`** and **`sessionStorage`** (search/filter, delete single keys, or clear all).
+- **IndexedDB**, **Cache API**, and **Service Workers**.
+- Inline 2-step confirmation (3s timeout) prevents accidental wipes.
+- Preserves DevTools' own persisted settings key by default, with an optional reload-after-clear toggle.
+
+## Accessibility Quick Audit
+
+The **A11y** tab performs an on-demand (or opt-in 5s auto-scan) DOM audit covering:
+
+- Missing accessible names on buttons and links.
+- Missing `alt` attributes on images.
+- Unlabeled form inputs.
+- Duplicate element IDs.
+- Low WCAG AA contrast ratios (`4.5:1` normal text, `3:1` large text).
+- Click any issue to highlight the target element via a non-invasive Shadow DOM overlay.
+
+## Console & Error Capture
+
+Patches `console.log`/`info`/`warn`/`error`/`debug` while active (restoring originals on stop), plus captures `window.error` and unhandled promise rejections:
+
+- Search and filter by level or caller/source.
+- Group consecutive repeated logs (`xN`).
+- Display route tags and expandable multi-line stack traces.
+- Optional **Preserve on navigation** toggle.
+
+## Budgets, Alerts & Diagnostics IO
+
+- **Performance Budgets**: configure thresholds (`minFps`, `maxInpMs`, `maxCls`, `maxRenderMs`, `maxSlowRequestMs`, `maxLongTaskMs`, `maxDomNodes`) in **Settings** or via the `budgets` prop.
+- **Alerts Drawer**: cooldown-deduplicated alert history accessible from the header bell icon and reflected on the bubble badge.
+- **Export / Import JSON**: schema-validated (`schemaVersion: 1`) diagnostics snapshots for sharing or read-only post-mortem inspection.
+- **Copy for AI**: generates a concise Markdown summary containing vitals, top issues, console errors, and redacted network errors ready to paste into an AI assistant or issue tracker.
+
+## Panel Controls, Resizing & Self-Exclusion
+
+- **8-Handle Resizing**: drag any of the 4 edges or 4 corners to resize smoothly. Dimensions persist in `settings.panelSize`, clamp cleanly to the viewport, and enforce a minimum size of **`440x400`** so the header and controls never collapse. Double-click any handle to reset size, or click **Maximize / Restore** in the header. On viewports narrower than `640px`, the panel adapts to full width.
+- **Scrollable Tab Bar**: all 8 tabs scroll horizontally with a minimum of 4 visible at once.
+- **Click Outside to Close**: clicking outside the panel closes it automatically.
+- **Self-Exclusion**: centralized filtering ensures the DevTools HUD and `react-scan` never pollute Resources, Network, Console, Components, Fiber Tree, Timeline, or A11y scans.

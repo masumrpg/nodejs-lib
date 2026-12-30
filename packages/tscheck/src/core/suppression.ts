@@ -18,6 +18,134 @@ interface RangeSuppression {
   rules: Set<string>;
 }
 
+interface ExtractedComment {
+  line: number;
+  kind: "line" | "block";
+  body: string;
+}
+
+function extractComments(text: string): ExtractedComment[] {
+  const comments: ExtractedComment[] = [];
+  const len = text.length;
+  let i = 0;
+  let line = 1;
+  let state: "code" | "single" | "double" | "template" | "line-comment" | "block-comment" = "code";
+  const templateBraceDepthStack: number[] = [];
+
+  let commentStartLine = 1;
+  let commentBodyStart = 0;
+
+  while (i < len) {
+    const ch = text[i];
+    const next = i + 1 < len ? text[i + 1] : "";
+
+    if (state === "code") {
+      if (ch === "\n") {
+        line++;
+        i++;
+      } else if (ch === "/" && next === "/") {
+        state = "line-comment";
+        commentStartLine = line;
+        commentBodyStart = i + 2;
+        i += 2;
+      } else if (ch === "/" && next === "*") {
+        state = "block-comment";
+        commentStartLine = line;
+        commentBodyStart = i + 2;
+        i += 2;
+      } else if (ch === "'") {
+        state = "single";
+        i++;
+      } else if (ch === '"') {
+        state = "double";
+        i++;
+      } else if (ch === "`") {
+        state = "template";
+        i++;
+      } else if (ch === "{" && templateBraceDepthStack.length > 0) {
+        templateBraceDepthStack[templateBraceDepthStack.length - 1]++;
+        i++;
+      } else if (ch === "}" && templateBraceDepthStack.length > 0) {
+        const top = templateBraceDepthStack[templateBraceDepthStack.length - 1];
+        if (top === 0) {
+          templateBraceDepthStack.pop();
+          state = "template";
+        } else {
+          templateBraceDepthStack[templateBraceDepthStack.length - 1] = top - 1;
+        }
+        i++;
+      } else {
+        i++;
+      }
+    } else if (state === "single") {
+      if (ch === "\\") {
+        if (next === "\n") line++;
+        i += 2;
+      } else {
+        if (ch === "\n") line++;
+        else if (ch === "'") state = "code";
+        i++;
+      }
+    } else if (state === "double") {
+      if (ch === "\\") {
+        if (next === "\n") line++;
+        i += 2;
+      } else {
+        if (ch === "\n") line++;
+        else if (ch === '"') state = "code";
+        i++;
+      }
+    } else if (state === "template") {
+      if (ch === "\\") {
+        if (next === "\n") line++;
+        i += 2;
+      } else if (ch === "$" && next === "{") {
+        templateBraceDepthStack.push(0);
+        state = "code";
+        i += 2;
+      } else {
+        if (ch === "\n") line++;
+        else if (ch === "`") state = "code";
+        i++;
+      }
+    } else if (state === "line-comment") {
+      if (ch === "\n") {
+        comments.push({
+          line: commentStartLine,
+          kind: "line",
+          body: text.slice(commentBodyStart, i),
+        });
+        line++;
+        state = "code";
+      }
+      i++;
+    } else {
+      if (ch === "*" && next === "/") {
+        comments.push({
+          line: commentStartLine,
+          kind: "block",
+          body: text.slice(commentBodyStart, i),
+        });
+        state = "code";
+        i += 2;
+      } else {
+        if (ch === "\n") line++;
+        i++;
+      }
+    }
+  }
+
+  if (state === "line-comment") {
+    comments.push({
+      line: commentStartLine,
+      kind: "line",
+      body: text.slice(commentBodyStart, len),
+    });
+  }
+
+  return comments;
+}
+
 export class CommentSuppressionMap {
   private lineDirectives = new Map<number, LineSuppression>();
   private rangeDirectives: RangeSuppression[] = [];
@@ -38,77 +166,69 @@ export class CommentSuppressionMap {
     return lower;
   }
 
-  private parseComments(text: string): void {
-    const lines = text.split("\n");
+  private parseRules(capture: string | undefined): Set<string> {
+    const rules = new Set<string>();
+    if (capture) {
+      capture
+        .split(/[,\s]+/)
+        .filter(Boolean)
+        .forEach((r) => rules.add(this.normalizeRule(r)));
+    }
+    if (rules.size === 0) {
+      rules.add("all");
+    }
+    return rules;
+  }
 
+  private parseComments(text: string): void {
+    const comments = extractComments(text);
     let currentDisabledStart: { line: number; rules: Set<string> } | null = null;
 
-    for (let i = 0; i < lines.length; i++) {
-      const lineNum = i + 1; // 1-indexed
-      const lineContent = lines[i];
-
-      // Check single line comment directives:
-      // // tscheck-ignore-next-line [rules...]
-      // // tscheck-disable-next-line [rules...]
-      const nextLineMatch = lineContent.match(
-        /\/\/\s*tscheck-(?:ignore|disable)-next-line(?:\s+([a-zA-Z0-9_,\s-]+))?/i
-      );
-      if (nextLineMatch) {
-        const rules = new Set<string>();
-        if (nextLineMatch[1]) {
-          nextLineMatch[1]
-            .split(/[,\s]+/)
-            .filter(Boolean)
-            .forEach((r) => rules.add(this.normalizeRule(r)));
-        } else {
-          rules.add("all");
+    for (const comment of comments) {
+      if (comment.kind === "line") {
+        // // tscheck-ignore-next-line [rules...]
+        // // tscheck-disable-next-line [rules...]
+        const nextLineMatch = comment.body.match(
+          /^\s*tscheck-(?:ignore|disable)-next-line(?:\s+([a-zA-Z0-9_,\s-]+))?/i
+        );
+        if (nextLineMatch) {
+          this.lineDirectives.set(comment.line + 1, {
+            rules: this.parseRules(nextLineMatch[1]),
+          });
+          continue;
         }
-        this.lineDirectives.set(lineNum + 1, { rules });
-      }
 
-      // // tscheck-ignore [rules...] (current line)
-      const currentLineMatch = lineContent.match(
-        /\/\/\s*tscheck-(?:ignore|disable)(?!-next-line)(?:\s+([a-zA-Z0-9_,\s-]+))?/i
-      );
-      if (currentLineMatch) {
-        const rules = new Set<string>();
-        if (currentLineMatch[1]) {
-          currentLineMatch[1]
-            .split(/[,\s]+/)
-            .filter(Boolean)
-            .forEach((r) => rules.add(this.normalizeRule(r)));
-        } else {
-          rules.add("all");
+        // // tscheck-ignore [rules...] (current line)
+        const currentLineMatch = comment.body.match(
+          /^\s*tscheck-(?:ignore|disable)(?!-next-line)(?:\s+([a-zA-Z0-9_,\s-]+))?/i
+        );
+        if (currentLineMatch) {
+          this.lineDirectives.set(comment.line, {
+            rules: this.parseRules(currentLineMatch[1]),
+          });
         }
-        this.lineDirectives.set(lineNum, { rules });
-      }
-
-      // Block disable: /* tscheck-disable [rules...] */
-      const blockDisableMatch = lineContent.match(
-        /\/\*\s*tscheck-disable(?:\s+([a-zA-Z0-9_,\s-]+))?\s*\*\//i
-      );
-      if (blockDisableMatch) {
-        const rules = new Set<string>();
-        if (blockDisableMatch[1]) {
-          blockDisableMatch[1]
-            .split(/[,\s]+/)
-            .filter(Boolean)
-            .forEach((r) => rules.add(this.normalizeRule(r)));
-        } else {
-          rules.add("all");
+      } else {
+        // Block disable: /* tscheck-disable [rules...] */
+        const blockDisableMatch = comment.body.match(
+          /^\s*tscheck-disable(?:\s+([a-zA-Z0-9_,\s-]+))?\s*$/i
+        );
+        if (blockDisableMatch) {
+          currentDisabledStart = {
+            line: comment.line,
+            rules: this.parseRules(blockDisableMatch[1]),
+          };
         }
-        currentDisabledStart = { line: lineNum, rules };
-      }
 
-      // Block enable: /* tscheck-enable [rules...] */
-      const blockEnableMatch = lineContent.match(/\/\*\s*tscheck-enable\s*\*\//i);
-      if (blockEnableMatch && currentDisabledStart) {
-        this.rangeDirectives.push({
-          startLine: currentDisabledStart.line,
-          endLine: lineNum,
-          rules: currentDisabledStart.rules,
-        });
-        currentDisabledStart = null;
+        // Block enable: /* tscheck-enable */
+        const blockEnableMatch = comment.body.match(/^\s*tscheck-enable\s*$/i);
+        if (blockEnableMatch && currentDisabledStart) {
+          this.rangeDirectives.push({
+            startLine: currentDisabledStart.line,
+            endLine: comment.line,
+            rules: currentDisabledStart.rules,
+          });
+          currentDisabledStart = null;
+        }
       }
     }
 

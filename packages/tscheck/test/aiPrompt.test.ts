@@ -39,6 +39,7 @@ describe("aiPrompt", () => {
         totalUnusedItems: 1,
         totalAnyUsages: 1,
         totalCircularDependencies: 1,
+        totalParseErrors: 1,
         suppressedCount: 0,
         fixedCount: 0,
         filesScanned: 5,
@@ -92,6 +93,15 @@ describe("aiPrompt", () => {
           suggestedFix: "Extract shared types into a leaf file or use 'import type'",
         },
       ],
+      parseErrors: [
+        {
+          file: "/workspace/src/auth.ts",
+          line: 40,
+          column: 10,
+          package: "web-app",
+          message: "Unexpected token",
+        },
+      ],
       workspaces: [],
     };
 
@@ -105,6 +115,8 @@ describe("aiPrompt", () => {
     expect(prompt).toContain("Identifier: `token` (unused-variable)");
     expect(prompt).toContain("[EXPLICIT ANY]");
     expect(prompt).toContain("[CIRCULAR]");
+    expect(prompt).toContain("[PARSE ERROR]");
+    expect(prompt).toContain("Unexpected token");
     expect(prompt).toContain("Instructions for AI Agent");
   });
 });

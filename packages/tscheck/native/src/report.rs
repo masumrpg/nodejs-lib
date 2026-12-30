@@ -29,6 +29,8 @@ pub struct ProjectInfo {
     pub name: String,
     pub tsconfig: String,
     pub root_dir: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub target_files: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -88,6 +90,16 @@ pub struct CircularDependency {
     pub suggested_fix: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ParseError {
+    pub file: String,
+    pub line: u32,
+    pub column: u32,
+    pub message: String,
+    pub package: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkspaceScanResult {
@@ -98,6 +110,8 @@ pub struct WorkspaceScanResult {
     pub unused_count: u32,
     pub any_count: u32,
     pub circular_count: u32,
+    #[serde(default)]
+    pub parse_errors_count: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -107,6 +121,8 @@ pub struct AuditSummary {
     pub total_unused_items: u32,
     pub total_any_usages: u32,
     pub total_circular_dependencies: u32,
+    #[serde(default)]
+    pub total_parse_errors: u32,
     pub suppressed_count: u32,
     pub fixed_count: u32,
     pub files_scanned: u32,
@@ -126,6 +142,8 @@ pub struct AuditReport {
     pub unused_items: Vec<UnusedItem>,
     pub any_usages: Vec<AnyTypeUsage>,
     pub circular_dependencies: Vec<CircularDependency>,
+    #[serde(default)]
+    pub parse_errors: Vec<ParseError>,
     pub workspaces: Vec<WorkspaceScanResult>,
 }
 

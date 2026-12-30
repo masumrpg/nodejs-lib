@@ -1,0 +1,174 @@
+---
+title: Theming, Adapters & API
+sidebar:
+  label: Theming & API
+  order: 4
+description: Customize Shadow DOM themes, connect router/store adapters, use headless mode with useDevTools, and review all props and defaults.
+---
+
+## Theming
+
+The HUD mounts inside a Shadow DOM root so host styles never leak in or out, while CSS custom properties flow in cleanly.
+
+### Automatic Host Theme Following (Default)
+
+With `followHostTheme` enabled (default `true`), the HUD reads common CSS variables from `:root`:
+
+- `--background`, `--foreground`, `--card`, `--popover`, `--muted`, `--muted-foreground`, `--border`, `--input`, `--primary`, `--primary-foreground`, `--destructive`
+- `--radius`, `--font-sans`, `--font-mono`
+- Dark-mode detection via `.dark`, `[data-theme]`, and `color-scheme`.
+
+It watches class/style mutations and `prefers-color-scheme` changes live. Host color variables are only applied when their color scheme matches the active HUD scheme, so forcing `theme="light"` or `theme="dark"` never produces a mixed palette.
+
+### Explicit `theme` Prop
+
+```tsx
+<DevTools
+  theme={{
+    colorScheme: 'dark',
+    colors: { accent: '#8b5cf6', accentText: '#ffffff' },
+    radii: { md: 12 },
+  }}
+/>
+```
+
+You can also pass `'auto' | 'light' | 'dark' | 'system'`.
+
+### CSS Variables & `::part()`
+
+Override any token via `--dt-color-*`, `--dt-radius-*`, `--dt-space-*`, `--dt-font-*`, `--dt-text-*`, or `--dt-shadow-*`, or style exposed shadow parts (`panel`, `bubble`, `tab`):
+
+```css
+[data-masumdev-devtools]::part(bubble) {
+  border-radius: 999px;
+}
+```
+
+## Slots, Render Prop & Headless Mode
+
+```tsx
+import { DevTools } from '@masumdev/react-devtools';
+
+<DevTools
+  components={{
+    Bubble: ({ api }) => (
+      <button onClick={api.controls.toggleOpen}>{api.vitals.fps} FPS</button>
+    ),
+    OverviewTab: ({ api, theme }) => <MyOverview api={api} theme={theme} />,
+  }}
+  render={(api) => <MyCustomHud api={api} />}
+/>;
+```
+
+Or build a custom interface directly with `useDevTools()` (imported from `@masumdev/react-devtools/dev` or `@masumdev/react-devtools/prod` in stubbed setups):
+
+```tsx
+import { useDevTools } from '@masumdev/react-devtools/dev';
+
+function MyDevTools() {
+  const { vitals, components, logs, health, controls } = useDevTools({
+    locale: 'en',
+  });
+  return <button onClick={controls.togglePaused}>{vitals.fps} FPS</button>;
+}
+```
+
+## Router & State Adapters
+
+Use zero-dependency adapter factories for Zustand, Redux, Jotai, React Router, TanStack Router, or custom stores:
+
+```tsx
+import {
+  DevTools,
+  createRouterAdapter,
+  createStoreAdapter,
+} from '@masumdev/react-devtools';
+
+const cartAdapter = createStoreAdapter({
+  name: 'CartStore',
+  getState: () => cartStore.getState(),
+  subscribe: (listener) => cartStore.subscribe(listener),
+});
+
+const routerAdapter = createRouterAdapter({
+  name: 'AppRouter',
+  getRoute: () => router.currentPath,
+  subscribe: (listener) => router.subscribe(listener),
+});
+
+<DevTools
+  adapters={[cartAdapter, routerAdapter]}
+  routeProvider={() => window.location.pathname}
+/>;
+```
+
+Without custom adapters, the collector automatically probes read-only globals for Next.js (`__NEXT_DATA__`), Remix (`__remixContext`), and React Router (`__reactRouterVersion`), falling back to `window.location` and history events.
+
+## `DevToolsProps` Reference
+
+| Prop | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `enabled` | `boolean` | `true` | Mounts/starts the HUD and collectors |
+| `position` | `'bottom-right' \| 'bottom-left' \| 'top-right' \| 'top-left'` | `'bottom-right'` | Initial bubble corner and panel anchor |
+| `defaultOpen` | `boolean` | `false` | Open the panel on first mount |
+| `defaultTab` | `DevToolsTab` | `'overview'` | Initial active tab |
+| `tabs` | `readonly DevToolsTab[]` | all 8 tabs | Restrict visible tabs |
+| `shortcut` | `string \| false` | `'Alt+Shift+D'` | Panel toggle shortcut; `false` disables it |
+| `paletteShortcut` | `string \| false` | `'Alt+Shift+K'` | Command Palette shortcut; `false` disables it |
+| `theme` | `'auto' \| 'light' \| 'dark' \| 'system' \| DevToolsThemeInput` | `'auto'` | Explicit theme override |
+| `followHostTheme` | `boolean` | `true` | Follow host CSS variables and color scheme |
+| `zIndex` | `number` | `2147483647` | Shadow host `z-index` |
+| `locale` | `'en' \| 'id'` | `'en'` | UI language |
+| `thresholds` | `Partial<DevToolsThresholds>` | `DEFAULT_THRESHOLDS` | Collector and advisor limits/thresholds |
+| `budgets` | `Partial<DevToolsBudgets>` | `DEFAULT_BUDGETS` | Performance alert budgets |
+| `adapters` | `readonly DevToolsAdapter[]` | — | Custom router/state store adapters |
+| `routeProvider` | `() => string` | — | Override active route detection |
+| `storage` | `DevToolsStorage` | `localStorage` + memory fallback | Custom persistence adapter |
+| `storageKey` | `string` | `'masumdev:react-devtools:v1'` | Storage key name |
+| `styleNonce` | `string` | — | CSP nonce for injected `<style>` tag |
+| `components` | `DevToolsSlots` | — | Override `Bubble` or any of the 8 tab components |
+| `render` | `(api: DevToolsApi) => ReactNode` | — | Replace the entire default HUD UI |
+| `onReady` | `(api: DevToolsApi) => void` | — | Invoked once with the live API |
+| `onCopyReport` | `(report: string) => void` | — | Invoked when a Markdown report is copied |
+
+## Defaults
+
+### `DEFAULT_BUDGETS`
+
+```ts
+{
+  minFps: 45,
+  maxInpMs: 200,
+  maxCls: 0.1,
+  maxRenderMs: 16,
+  maxSlowRequestMs: 800,
+  maxLongTaskMs: 100,
+  maxDomNodes: 3000,
+}
+```
+
+### `DEFAULT_THRESHOLDS`
+
+```ts
+{
+  slowRenderMs: 16,
+  watchRenderMs: 10,
+  unnecessaryNeedsOptimization: 5,
+  unnecessaryWatch: 2,
+  burstNeedsOptimization: 20,
+  burstWatch: 12,
+  maxTrackedComponents: 250,
+  flushIntervalMs: 500,
+  burstWindowMs: 10_000,
+  consoleLimit: 500,
+  networkLimit: 200,
+  resourceLimit: 150,
+  timelineLimit: 300,
+  alertLimit: 100,
+  componentTimelineLimit: 400,
+}
+```
+
+## Settings Persistence
+
+Open state, active tab, paused state, outlines, theme mode, host-theme following, collector toggles, budgets, console/A11y options, baseline snapshot, bubble position, and clamped panel size persist (debounced) under `storageKey`. Pass a custom `storage` implementing `{ getItem, setItem, removeItem }` to redirect persistence.

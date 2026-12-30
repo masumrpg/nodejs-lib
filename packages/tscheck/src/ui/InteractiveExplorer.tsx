@@ -56,8 +56,19 @@ export function InteractiveExplorer({
       item.file.toLowerCase().includes(lowerQuery)
   );
 
+  // Filter parse errors
+  const filteredParseErrors = (report.parseErrors ?? []).filter(
+    (item) =>
+      item.message.toLowerCase().includes(lowerQuery) ||
+      item.package.toLowerCase().includes(lowerQuery) ||
+      item.file.toLowerCase().includes(lowerQuery)
+  );
+
   const totalResults =
-    filteredDeprecated.length + filteredUnused.length + filteredAny.length;
+    filteredDeprecated.length +
+    filteredUnused.length +
+    filteredAny.length +
+    filteredParseErrors.length;
 
   const handleSubmit = () => {
     handleInteractiveExplorerSubmit(query, onExit || exit);
@@ -130,7 +141,7 @@ export function InteractiveExplorer({
 
       {/* Any Matches */}
       {filteredAny.length > 0 && (
-        <Box flexDirection="column">
+        <Box flexDirection="column" marginBottom={filteredParseErrors.length > 0 ? 1 : 0}>
           <Text bold color="yellow">
             Explicit Any Usages ({filteredAny.length})
           </Text>
@@ -142,6 +153,25 @@ export function InteractiveExplorer({
           {filteredAny.length > 5 && (
             <Text color="dim">
               {" "}... and {filteredAny.length - 5} more items
+            </Text>
+          )}
+        </Box>
+      )}
+
+      {/* Parse Error Matches */}
+      {filteredParseErrors.length > 0 && (
+        <Box flexDirection="column">
+          <Text bold color="red">
+            Parse Errors ({filteredParseErrors.length})
+          </Text>
+          {filteredParseErrors.slice(0, 5).map((item, idx) => (
+            <Text key={idx} color="gray">
+              {" "}● [{item.package}] {item.message} in {item.file}:{item.line}
+            </Text>
+          ))}
+          {filteredParseErrors.length > 5 && (
+            <Text color="dim">
+              {" "}... and {filteredParseErrors.length - 5} more items
             </Text>
           )}
         </Box>

@@ -24,6 +24,7 @@ export type {
   UnusedItem,
   AnyTypeUsage,
   CircularDependency,
+  ParseError,
   WorkspaceScanResult,
   SupportedEditor,
   EditorType,

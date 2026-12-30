@@ -50,6 +50,14 @@ export function emitGitHubAnnotations(
       );
     }
   }
+
+  for (const item of report.parseErrors ?? []) {
+    const title = `Parse Error in ${item.package}`;
+    const message = item.message.replace(/\n/g, " ");
+    console.log(
+      `::${level} file=${item.file},line=${item.line},col=${item.column},title=${title}::${message}`
+    );
+  }
 }
 
 /**
@@ -121,6 +129,8 @@ export function writeAuditReports(
  */
 function generateMarkdownReport(report: AuditReport, rootDir: string): string {
   const totalCirc = report.circularDependencies?.length || 0;
+  const parseErrors = report.parseErrors ?? [];
+  const totalParseErrors = report.summary.totalParseErrors ?? parseErrors.length;
   const lines: string[] = [];
 
   lines.push("# TypeScript Code Audit Report");
@@ -155,6 +165,11 @@ function generateMarkdownReport(report: AuditReport, rootDir: string): string {
       totalCirc === 0 ? "`[PASSED]`" : "`[FAILED]`"
     } |`
   );
+  lines.push(
+    `| Parse Errors | \`${totalParseErrors}\` | 0 allowed | ${
+      totalParseErrors === 0 ? "`[PASSED]`" : "`[FAILED]`"
+    } |`
+  );
   if (report.summary.suppressedCount > 0) {
     lines.push(
       `| Suppressed via Comments | \`${report.summary.suppressedCount}\` | Inline bypasses | \`[SUPPRESSED]\` |`
@@ -170,16 +185,17 @@ function generateMarkdownReport(report: AuditReport, rootDir: string): string {
   // 2. Workspaces Breakdown Table
   lines.push("## Workspaces Breakdown");
   lines.push("");
-  lines.push("| Workspace | Files | Clean Files | Deprecated | Unused | Any | Circular | Status |");
-  lines.push("| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |");
+  lines.push("| Workspace | Files | Clean Files | Deprecated | Unused | Any | Circular | Parse Errors | Status |");
+  lines.push("| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |");
   for (const ws of report.workspaces) {
     const wsCirc = ws.circularCount || 0;
-    const isClean = ws.deprecatedCount === 0 && ws.unusedCount === 0 && ws.anyCount === 0 && wsCirc === 0;
-    const cleanFilesCount = Math.max(0, ws.filesScanned - (ws.deprecatedCount + ws.unusedCount + ws.anyCount + wsCirc));
+    const wsParse = ws.parseErrorsCount || 0;
+    const isClean = ws.deprecatedCount === 0 && ws.unusedCount === 0 && ws.anyCount === 0 && wsCirc === 0 && wsParse === 0;
+    const cleanFilesCount = Math.max(0, ws.filesScanned - (ws.deprecatedCount + ws.unusedCount + ws.anyCount + wsCirc + wsParse));
     lines.push(
       `| \`${ws.name}\` | ${ws.filesScanned} | ${cleanFilesCount} | ${ws.deprecatedCount} | ${ws.unusedCount} | ${
         ws.anyCount
-      } | ${wsCirc} | ${isClean ? "`[PASSED]`" : "`[FAILED]`"} |`
+      } | ${wsCirc} | ${wsParse} | ${isClean ? "`[PASSED]`" : "`[FAILED]`"} |`
     );
   }
   lines.push("");
@@ -249,6 +265,22 @@ function generateMarkdownReport(report: AuditReport, rootDir: string): string {
     lines.push("");
   }
 
+  // Parse Errors Section
+  if (parseErrors.length > 0) {
+    lines.push("## Parse Errors");
+    lines.push("");
+    lines.push("| Package | Location | Message |");
+    lines.push("| :--- | :--- | :--- |");
+    for (const item of parseErrors) {
+      const relFile = path.relative(rootDir, item.file);
+      const cleanMsg = item.message.replace(/\|/g, "\\|").replace(/\n/g, " ");
+      lines.push(
+        `| \`${item.package}\` | \`${relFile}:${item.line}:${item.column}\` | ${cleanMsg} |`
+      );
+    }
+    lines.push("");
+  }
+
   return lines.join("\n");
 }
 
@@ -292,22 +324,26 @@ function generateHtmlReport(
   defaultEditor: SupportedEditor = "vscode"
 ): string {
   const totalCirc = report.circularDependencies?.length || 0;
+  const parseErrors = report.parseErrors ?? [];
+  const totalParseErrors = report.summary.totalParseErrors ?? parseErrors.length;
   const hasViolations =
     report.summary.totalDeprecatedUsages > 0 ||
     report.summary.totalUnusedItems > 0 ||
     report.summary.totalAnyUsages > 0 ||
-    totalCirc > 0;
+    totalCirc > 0 ||
+    totalParseErrors > 0;
 
   const totalViolations =
     report.summary.totalDeprecatedUsages +
     report.summary.totalUnusedItems +
     report.summary.totalAnyUsages +
-    totalCirc;
+    totalCirc +
+    totalParseErrors;
 
   // Prepare structured violation records
   const violations: Array<{
     id: string;
-    type: "deprecated" | "unused" | "any" | "circular";
+    type: "deprecated" | "unused" | "any" | "circular" | "parse-error";
     typeLabel: string;
     package: string;
     file: string;
@@ -409,6 +445,27 @@ function generateHtmlReport(
       codeSnippet: item.codeSnippet,
       suggestedFix: item.suggestedFix || "Specify a concrete type interface or 'unknown' instead of 'any'",
       ignoreDirective: "// tscheck-ignore-next-line any",
+    });
+  }
+
+  for (const item of parseErrors) {
+    vIdx++;
+    const relFile = path.relative(rootDir, item.file);
+    violations.push({
+      id: `v-${vIdx}`,
+      type: "parse-error",
+      typeLabel: "PARSE ERROR",
+      package: item.package,
+      file: item.file,
+      relFile,
+      line: item.line,
+      column: item.column,
+      title: "Syntax Error",
+      detail: item.message,
+      formattedDetail: escapeHtml(item.message),
+      codeSnippet: "",
+      suggestedFix: "Fix the syntax error in this file and re-run tscheck so all rules can analyze it",
+      ignoreDirective: "",
     });
   }
 
@@ -990,6 +1047,16 @@ function generateHtmlReport(
       font-weight: 700;
       letter-spacing: 0.3px;
     }
+    .tag-parse-error {
+      background: var(--danger-bg);
+      color: var(--danger);
+      border: 1px solid var(--danger);
+      padding: 3px 8px;
+      border-radius: var(--radius-sm);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
     .tag-pkg {
       background: var(--surface-border);
       color: var(--text);
@@ -1348,7 +1415,7 @@ function generateHtmlReport(
       </div>
       <div class="meta-item">
         <span class="meta-label">Clean Files</span>
-        <span class="meta-value">${report.summary.cleanFilesCount || report.summary.filesScanned}</span>
+        <span class="meta-value">${report.summary.cleanFilesCount ?? report.summary.filesScanned}</span>
       </div>
       <div class="meta-item">
         <span class="meta-label">Workspaces</span>
@@ -1397,6 +1464,14 @@ function generateHtmlReport(
         </div>
         <div class="metric-footer">${totalCirc === 0 ? "0 allowed — Clean" : "Module dependency loops"}</div>
       </div>
+
+      <div class="metric-card card-danger">
+        <div class="metric-header">
+          <span class="metric-title">Parse Errors</span>
+          <span class="metric-count">${totalParseErrors}</span>
+        </div>
+        <div class="metric-footer">${totalParseErrors === 0 ? "0 allowed — Clean" : "Syntax errors skipped AST checks"}</div>
+      </div>
     </div>
 
     <!-- Workspaces Breakdown Table -->
@@ -1418,6 +1493,7 @@ function generateHtmlReport(
             <th>Unused</th>
             <th>Any</th>
             <th>Circular</th>
+            <th>Parse</th>
             <th>Status</th>
           </tr>
         </thead>
@@ -1425,8 +1501,9 @@ function generateHtmlReport(
           ${report.workspaces
             .map((ws) => {
               const wsCirc = ws.circularCount || 0;
-              const isClean = ws.deprecatedCount === 0 && ws.unusedCount === 0 && ws.anyCount === 0 && wsCirc === 0;
-              const cleanCount = Math.max(0, ws.filesScanned - (ws.deprecatedCount + ws.unusedCount + ws.anyCount + wsCirc));
+              const wsParse = ws.parseErrorsCount || 0;
+              const isClean = ws.deprecatedCount === 0 && ws.unusedCount === 0 && ws.anyCount === 0 && wsCirc === 0 && wsParse === 0;
+              const cleanCount = Math.max(0, ws.filesScanned - (ws.deprecatedCount + ws.unusedCount + ws.anyCount + wsCirc + wsParse));
               return `<tr>
                 <td><strong>${escapeHtml(ws.name)}</strong></td>
                 <td><code>${ws.filesScanned}</code></td>
@@ -1435,6 +1512,7 @@ function generateHtmlReport(
                 <td><span class="badge-pill ${ws.unusedCount === 0 ? 'pill-clean' : 'pill-warn'}">${ws.unusedCount}</span></td>
                 <td><span class="badge-pill ${ws.anyCount === 0 ? 'pill-clean' : 'pill-danger'}">${ws.anyCount}</span></td>
                 <td><span class="badge-pill ${wsCirc === 0 ? 'pill-clean' : 'pill-danger'}">${wsCirc}</span></td>
+                <td><span class="badge-pill ${wsParse === 0 ? 'pill-clean' : 'pill-danger'}">${wsParse}</span></td>
                 <td><span class="badge-pill ${isClean ? 'pill-clean' : 'pill-danger'}">${isClean ? 'PASSED' : 'FAILED'}</span></td>
               </tr>`;
             })
@@ -1479,6 +1557,7 @@ function generateHtmlReport(
         <button class="tab-btn" data-filter="unused">Unused (${report.summary.totalUnusedItems})</button>
         <button class="tab-btn" data-filter="any">Any (${report.summary.totalAnyUsages})</button>
         <button class="tab-btn" data-filter="circular">Circular (${totalCirc})</button>
+        <button class="tab-btn" data-filter="parse-error">Parse Errors (${totalParseErrors})</button>
       </div>
     </div>
 
@@ -1513,9 +1592,13 @@ function generateHtmlReport(
               </a>
             </div>
             <div class="card-actions">
-              <button class="copy-btn copy-ignore-btn" data-ignore="${escapeHtml(v.ignoreDirective)}" title="Copy Ignore Directive">
+              ${
+                v.ignoreDirective
+                  ? `<button class="copy-btn copy-ignore-btn" data-ignore="${escapeHtml(v.ignoreDirective)}" title="Copy Ignore Directive">
                 Copy Ignore
-              </button>
+              </button>`
+                  : ""
+              }
               <button class="copy-btn" onclick="navigator.clipboard.writeText('${escapeHtml(v.relFile)}:${v.line}:${v.column}')" title="Copy File Location">
                 Copy Loc
               </button>

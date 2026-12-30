@@ -14,11 +14,13 @@ export const SummaryTable: React.FC<SummaryTableProps> = ({
   failOnWarning,
 }) => {
   const { summary } = report;
+  const parseErrorsCount = summary.totalParseErrors || 0;
   const isAllClean =
     summary.totalDeprecatedUsages === 0 &&
     summary.totalUnusedItems === 0 &&
     summary.totalAnyUsages === 0 &&
-    (summary.totalCircularDependencies || 0) === 0;
+    (summary.totalCircularDependencies || 0) === 0 &&
+    parseErrorsCount === 0;
 
   const statusBadge = isAllClean
     ? symbols.badges.pass
@@ -29,23 +31,29 @@ export const SummaryTable: React.FC<SummaryTableProps> = ({
   const statusColor = isAllClean ? "green" : failOnWarning ? "red" : "yellow";
 
   // Prepare table data for ink-table
-  const workspaceTableData = report.workspaces.map((ws) => ({
-    Workspace: ws.name,
-    Files: String(ws.filesScanned),
-    Deprecated: ws.deprecatedCount === 0 ? "0" : `[WARN] ${ws.deprecatedCount}`,
-    Unused: ws.unusedCount === 0 ? "0" : `[WARN] ${ws.unusedCount}`,
-    Any: ws.anyCount === 0 ? "0" : `[WARN] ${ws.anyCount}`,
-    Circular: (ws.circularCount || 0) === 0 ? "0" : `[FAIL] ${ws.circularCount}`,
-    Status:
+  const workspaceTableData = report.workspaces.map((ws) => {
+    const wsParse = ws.parseErrorsCount || 0;
+    const isWsClean =
       ws.deprecatedCount === 0 &&
       ws.unusedCount === 0 &&
       ws.anyCount === 0 &&
-      (ws.circularCount || 0) === 0
+      (ws.circularCount || 0) === 0 &&
+      wsParse === 0;
+    return {
+      Workspace: ws.name,
+      Files: String(ws.filesScanned),
+      Deprecated: ws.deprecatedCount === 0 ? "0" : `[WARN] ${ws.deprecatedCount}`,
+      Unused: ws.unusedCount === 0 ? "0" : `[WARN] ${ws.unusedCount}`,
+      Any: ws.anyCount === 0 ? "0" : `[WARN] ${ws.anyCount}`,
+      Circular: (ws.circularCount || 0) === 0 ? "0" : `[FAIL] ${ws.circularCount}`,
+      ...(parseErrorsCount > 0 ? { Parse: wsParse === 0 ? "0" : `[FAIL] ${wsParse}` } : {}),
+      Status: isWsClean
         ? "[PASSED]"
-        : (ws.circularCount || 0) > 0
+        : (ws.circularCount || 0) > 0 || wsParse > 0
           ? "[FAIL]"
           : "[WARN]",
-  }));
+    };
+  });
 
   return (
     <Box flexDirection="column" marginTop={1}>
@@ -131,6 +139,15 @@ export const SummaryTable: React.FC<SummaryTableProps> = ({
             {summary.totalCircularDependencies || 0}
           </Text>
         </Box>
+
+        {parseErrorsCount > 0 && (
+          <Box justifyContent="space-between">
+            <Text color="gray">Parse Errors</Text>
+            <Text bold color="red">
+              {parseErrorsCount}
+            </Text>
+          </Box>
+        )}
 
         {summary.suppressedCount > 0 && (
           <Box justifyContent="space-between">
@@ -237,6 +254,20 @@ export const SummaryTable: React.FC<SummaryTableProps> = ({
             <Text key={idx} color="gray">
               {" "}
               {symbols.bullet} {item.package}: {item.context}
+            </Text>
+          ))}
+        </Box>
+      )}
+
+      {parseErrorsCount > 0 && (
+        <Box flexDirection="column" marginTop={1}>
+          <Text bold color="red">
+            [PARSE ERRORS PREVIEW]
+          </Text>
+          {(report.parseErrors ?? []).slice(0, 3).map((item, idx) => (
+            <Text key={idx} color="gray">
+              {" "}
+              {symbols.bullet} {item.package}: {item.file.split("/").pop()}:{item.line} ({item.message})
             </Text>
           ))}
         </Box>

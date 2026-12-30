@@ -1,0 +1,109 @@
+---
+title: Installation & Setup
+sidebar:
+  label: Installation
+  order: 2
+description: Install @masumdev/react-devtools, mount the HUD in development, and guarantee zero production bundle cost in Vite, Next.js, and Webpack.
+---
+
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+## Install
+
+Install as a dev dependency (`react >= 18` and `react-dom >= 18` are peer dependencies):
+
+<Tabs>
+  <TabItem label="bun">
+    ```bash
+    bun add -D @masumdev/react-devtools
+    ```
+  </TabItem>
+  <TabItem label="npm">
+    ```bash
+    npm install -D @masumdev/react-devtools
+    ```
+  </TabItem>
+  <TabItem label="pnpm">
+    ```bash
+    pnpm add -D @masumdev/react-devtools
+    ```
+  </TabItem>
+</Tabs>
+
+## Quick Start
+
+Mount `<DevTools />` once near the root of your application:
+
+```tsx
+import { DevTools } from '@masumdev/react-devtools';
+
+export function App() {
+  return (
+    <>
+      <YourApp />
+      <DevTools position="bottom-left" />
+    </>
+  );
+}
+```
+
+During development you get a draggable bubble showing the health score, live FPS, and unacknowledged budget alert count.
+
+- Click the bubble or press `Alt+Shift+D` to toggle the HUD panel.
+- Press `Alt+Shift+K` (or `Ctrl/Cmd+K` while focus is inside the panel) to open the Command Palette.
+- Press `Escape` or click outside the panel to close it automatically.
+
+<Aside type="note" title="SSR-Safe">
+`<DevTools />` renders nothing on the server and only mounts its Shadow DOM host on the client inside `document.body`.
+</Aside>
+
+## Zero Production Bundle Cost
+
+The package exposes three runtime entry points:
+
+- `@masumdev/react-devtools` — conditional exports resolving to the dev HUD under the `development` condition and a tiny no-op stub under `production`.
+- `@masumdev/react-devtools/dev` — full HUD implementation (with bundled `react-scan`).
+- `@masumdev/react-devtools/prod` — no-op `DevTools` returning `null` and an inert `useDevTools`.
+
+### Vite Plugin
+
+Aliases the package to the no-op stub during `vite build` and to the full HUD during `vite dev`:
+
+```ts
+// vite.config.ts
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import { reactDevTools } from '@masumdev/react-devtools/vite';
+
+export default defineConfig({
+  plugins: [react(), reactDevTools()],
+});
+```
+
+### Next.js / Webpack
+
+```ts
+// next.config.ts
+import { withReactDevTools } from '@masumdev/react-devtools/webpack';
+
+export default withReactDevTools({
+  reactStrictMode: true,
+});
+```
+
+For custom Webpack configurations, use `getReactDevToolsWebpackAlias(isProduction)`.
+
+### Other Bundlers
+
+Ensure your production bundler resolves the `production` export condition (standard when `mode: 'production'` or `NODE_ENV=production`). The runtime entry also checks `process.env.NODE_ENV` before lazily importing `./dev`, while conditional exports keep the HUD code completely out of the bundle.
+
+## Subpath Exports
+
+| Subpath | Contents |
+| :--- | :--- |
+| `@masumdev/react-devtools` | `DevTools`, `createStoreAdapter`, `createRouterAdapter`, `DEFAULT_BUDGETS`, `DEFAULT_THRESHOLDS`, types |
+| `@masumdev/react-devtools/dev` | Full implementation plus collectors, advisor, serializer, theme helpers, and `useDevTools` |
+| `@masumdev/react-devtools/prod` | No-op `DevTools` and inert `useDevTools` |
+| `@masumdev/react-devtools/theme` | `lightTheme`, `darkTheme`, `resolveTheme`, `themeToCssVars`, and theme helpers |
+| `@masumdev/react-devtools/vite` | `reactDevTools()` Vite plugin |
+| `@masumdev/react-devtools/webpack` | `withReactDevTools()`, `getReactDevToolsWebpackAlias()` |

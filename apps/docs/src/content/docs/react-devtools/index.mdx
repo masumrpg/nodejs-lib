@@ -1,0 +1,102 @@
+---
+title: React DevTools
+sidebar:
+  label: Overview
+  order: 1
+description: Dev-only in-app React DevTools HUD for web applications with FPS/Web Vitals, react-scan render tracking, Fiber inspector, network, timeline, storage cleaner, A11y audit, and zero production bundle cost.
+---
+
+import { Aside, LinkCard, CardGrid, Card } from '@astrojs/starlight/components';
+
+`@masumdev/react-devtools` is a dev-only in-app **React DevTools HUD** for web applications. Track FPS and Web Vitals, spot unnecessary React renders via bundled `react-scan@0.5.7`, inspect `fetch`/XHR metadata, audit accessibility, clean browser storage for manual testing, and get actionable optimization advice — all from a Shadow DOM isolated floating bubble that is completely stripped from production builds.
+
+## Package Stats
+
+<div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', margin: '16px 0' }}>
+  <a href="https://www.npmjs.com/package/@masumdev/react-devtools">
+    <img src="https://img.shields.io/npm/v/%40masumdev%2Freact-devtools?style=for-the-badge&logo=npm&color=06B6D4&label=Version" alt="npm version" />
+  </a>
+  <a href="https://www.npmjs.com/package/@masumdev/react-devtools">
+    <img src="https://img.shields.io/npm/dt/%40masumdev%2Freact-devtools?style=for-the-badge&logo=npm&color=06B6D4&label=Downloads" alt="total downloads" />
+  </a>
+  <a href="https://www.npmjs.com/package/@masumdev/react-devtools">
+    <img src="https://img.shields.io/badge/Production_Cost-Zero_(Stripped)-10B981?style=for-the-badge" alt="zero production bundle cost" />
+  </a>
+  <a href="https://www.npmjs.com/package/@masumdev/react-devtools">
+    <img src="https://img.shields.io/badge/UI_Deps-Zero-38BDF8?style=for-the-badge" alt="zero UI dependencies" />
+  </a>
+  <a href="https://github.com/masumrpg/nodejs-lib/blob/main/LICENSE">
+    <img src="https://img.shields.io/npm/l/%40masumdev%2Freact-devtools?style=for-the-badge&color=F59E0B&label=License" alt="license" />
+  </a>
+</div>
+
+<Aside type="tip" title="Dev-Only & Production-Safe">
+Conditional package exports, a no-op `@masumdev/react-devtools/prod` stub, and first-class Vite/Webpack/Next.js helpers guarantee neither the HUD nor `react-scan` enters your production bundle.
+</Aside>
+
+## Core Capabilities
+
+<CardGrid>
+  <Card title="Performance Vitals & Advisor" icon="rocket">
+    Live FPS trend, frame timing, jank/severe drops, long tasks, LCP, CLS, INP, JS heap, DOM node count, health score (0-100), and prioritized recommendations.
+  </Card>
+  <Card title="Render Tracking & Fiber Tree" icon="magnifier">
+    Bundled `react-scan` tracks render counts, wasted renders, and change reasons alongside a safe read-only Fiber inspector and per-component render timeline.
+  </Card>
+  <Card title="Network & Redaction" icon="external">
+    Records `fetch` and `XMLHttpRequest` metadata (no bodies buffered) with error/slow filters, Copy URL, redacted Copy cURL, and automatic sensitive header redaction.
+  </Card>
+  <Card title="Unified Performance Timeline" icon="list-format">
+    Chronological event stream combining long tasks, FPS drops, slow renders, network issues, console errors, route changes, interactions, and budget alerts.
+  </Card>
+  <Card title="Storage & Cookie Cleaner" icon="setting">
+    Inspect and clear Cookies (`HttpOnly` noted), `localStorage`, `sessionStorage`, IndexedDB, Cache API, and Service Workers with 2-step confirmation and key preservation.
+  </Card>
+  <Card title="Accessibility Quick Audit" icon="approve-check">
+    On-demand (or opt-in 5s) checks for accessible names, `img` alt text, form labels, duplicate IDs, and WCAG AA contrast ratio with Shadow DOM highlighting.
+  </Card>
+  <Card title="Flexible 8-Handle Resize" icon="laptop">
+    Resize from all 4 edges and 4 corners (clamped to a `440x400` minimum and viewport bounds), double-click to reset, maximize/restore, and click outside to auto-close.
+  </Card>
+  <Card title="Shadow DOM & Headless Mode" icon="puzzle">
+    Isolated styles with live host theme following (`en`/`id` locales), `--dt-*` tokens, `::part()` hooks, slots, render props, and headless `useDevTools()`.
+  </Card>
+</CardGrid>
+
+## The 8 HUD Tabs
+
+| Tab | What it shows |
+| :--- | :--- |
+| **Overview** | Health score, FPS trend, frame timing, jank, long tasks, Web Vitals, heap/DOM, Environment card, registered stores, Slow Resources, Session Compare |
+| **Components** | `Advice` (`react-scan` stats & tips), `Tree` (read-only Fiber inspector), and `Timeline` (per-component render history) |
+| **Network** | `fetch` & `XHR` metadata, filters (`Errors`/`Slow`/`Fetch`/`XHR`), Copy URL, and redacted Copy cURL |
+| **Timeline** | Chronological stream of long tasks, FPS drops, slow renders, network errors/slow, console errors, navigation, interactions, and alerts |
+| **Storage** | Manual-testing cleaner for Cookies, `localStorage`, `sessionStorage`, IndexedDB, Cache API, and Service Workers |
+| **A11y** | DOM accessibility quick audit with WCAG AA contrast checks and visual element highlighting |
+| **Console** | Searchable logs with source filter, grouped repeats (`xN`), route tags, expandable stack traces, and preserve-on-navigation toggle |
+| **Settings** | Theme mode, host theme following, per-collector toggles, Console/A11y options, Performance Budgets, Export/Import JSON, Copy for AI, shortcuts |
+
+## Getting Started
+
+<CardGrid>
+  <LinkCard
+    title="Installation & Setup"
+    href="/react-devtools/installation/"
+    description="Install @masumdev/react-devtools, mount the HUD, and configure zero-cost production stripping."
+  />
+  <LinkCard
+    title="Features & Collectors"
+    href="/react-devtools/features/"
+    description="Explore every tab, storage cleaner, resizing controls, budgets, alerts, and diagnostics IO."
+  />
+  <LinkCard
+    title="Theming, Adapters & API"
+    href="/react-devtools/theming-and-api/"
+    description="Customize themes, plug in router/store adapters, use headless mode, and inspect all props."
+  />
+  <LinkCard
+    title="Changelog"
+    href="/react-devtools/changelog/"
+    description="Release history from v0.1.0 through v0.2.0."
+  />
+</CardGrid>

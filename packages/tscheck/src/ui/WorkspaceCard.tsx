@@ -13,11 +13,13 @@ export const WorkspaceCard: React.FC<WorkspaceCardProps> = ({
   status,
 }) => {
   const circularCount = workspace.circularCount || 0;
+  const parseErrorsCount = workspace.parseErrorsCount || 0;
   const hasViolations =
     workspace.deprecatedCount > 0 ||
     workspace.unusedCount > 0 ||
     workspace.anyCount > 0 ||
-    circularCount > 0;
+    circularCount > 0 ||
+    parseErrorsCount > 0;
 
   let badgeColor = "green";
   let badgeText = symbols.badges.ok;
@@ -25,7 +27,7 @@ export const WorkspaceCard: React.FC<WorkspaceCardProps> = ({
   if (status === "scanning") {
     badgeColor = "blue";
     badgeText = symbols.badges.scan;
-  } else if (circularCount > 0) {
+  } else if (circularCount > 0 || parseErrorsCount > 0) {
     badgeColor = "red";
     badgeText = symbols.badges.fail;
   } else if (hasViolations) {
@@ -49,11 +51,12 @@ export const WorkspaceCard: React.FC<WorkspaceCardProps> = ({
             <Text color="gray">
               {workspace.filesScanned} files
               {hasViolations ? (
-                <Text color={circularCount > 0 ? "red" : "yellow"}>
+                <Text color={circularCount > 0 || parseErrorsCount > 0 ? "red" : "yellow"}>
                   {" "}
                   (D:{workspace.deprecatedCount} U:{workspace.unusedCount} A:
                   {workspace.anyCount}
-                  {circularCount > 0 ? ` C:${circularCount}` : ""})
+                  {circularCount > 0 ? ` C:${circularCount}` : ""}
+                  {parseErrorsCount > 0 ? ` P:${parseErrorsCount}` : ""})
                 </Text>
               ) : (
                 <Text color="green"> [Clean]</Text>

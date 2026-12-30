@@ -16,6 +16,7 @@ describe("reporter", () => {
       totalUnusedItems: 1,
       totalAnyUsages: 1,
       totalCircularDependencies: 1,
+      totalParseErrors: 1,
       cleanFilesCount: 4,
       suppressedCount: 2,
       fixedCount: 3,
@@ -30,6 +31,7 @@ describe("reporter", () => {
         unusedCount: 1,
         anyCount: 1,
         circularCount: 1,
+        parseErrorsCount: 1,
       },
     ],
     deprecatedUsages: [
@@ -79,6 +81,15 @@ describe("reporter", () => {
         suggestedFix: "Extract shared types into a leaf file or use 'import type'",
       },
     ],
+    parseErrors: [
+      {
+        package: "@test/pkg",
+        file: "/root/src/broken.ts",
+        line: 2,
+        column: 21,
+        message: "Unexpected token",
+      },
+    ],
   };
 
   it("writes JSON, Markdown, AI Prompt, and HTML reports to disk and handles githubAnnotations", () => {
@@ -119,8 +130,14 @@ describe("reporter", () => {
       expect(htmlContent).toContain("AI Suggested Fix");
       expect(htmlContent).toContain("Created by <strong>Ma'sum</strong>");
       expect(htmlContent).toContain("https://github.com/masumrpg.png");
+      expect(htmlContent).toContain("PARSE ERROR");
+      expect(htmlContent).toContain("Unexpected token");
 
-      expect(lines.length).toBeGreaterThanOrEqual(4);
+      const mdContent = fs.readFileSync(path.join(tmpDir, result.markdown!), "utf-8");
+      expect(mdContent).toContain("## Parse Errors");
+      expect(mdContent).toContain("Unexpected token");
+
+      expect(lines.length).toBeGreaterThanOrEqual(5);
     } finally {
       console.log = originalLog;
       fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -159,10 +176,11 @@ describe("reporter", () => {
       console.log = originalLog;
     }
 
-    expect(lines.length).toBeGreaterThanOrEqual(4);
+    expect(lines.length).toBeGreaterThanOrEqual(5);
     expect(lines.some((l) => l.includes("title=Deprecated API"))).toBe(true);
     expect(lines.some((l) => l.includes("title=Unused Diagnostic"))).toBe(true);
     expect(lines.some((l) => l.includes("title=Explicit Any Type"))).toBe(true);
     expect(lines.some((l) => l.includes("title=Circular Dependency"))).toBe(true);
+    expect(lines.some((l) => l.includes("title=Parse Error"))).toBe(true);
   });
 });
