@@ -21,7 +21,8 @@ All notable changes to `@masumdev/react-devtools` are documented here.
 ### Changed
 
 - Kept zero new runtime dependencies, backward-compatible `v1` settings sanitization, full `en`/`id` i18n, and automatic production stripping via `dist/prod.mjs` no-op stubs.
-- Added interactive DemoLab triggers for network, redaction, routes, state store, repeated warnings, and A11y audit in `apps/web`.
+- Added click-outside auto-close for the HUD panel, centralized self-exclusion (`self-filter.ts`) so DevTools and `react-scan` never appear in Resources, Network, Console, Components, Fiber Tree, Timeline, or A11y, aligned Timeline/A11y/Alerts cards to the borderless soft surface design system, fixed scrollable tab bar & filter chip wrapping, preserved lowercase route/caller pills, and prevented duplicate `longtask` budget alerts on historical `maxLongTaskMs`.
+- Expanded `apps/web` into a 7-page demo playground (`Overview`, `Performance`, `Network`, `Resources`, `Console`, `A11y`, `State & IO`) with `EN/ID` toggle and zero-leak production verification.
 
 ---
 

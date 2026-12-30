@@ -48,7 +48,7 @@ export function App() {
 }
 ```
 
-During development you get a draggable bubble showing the health score, live FPS, and unacknowledged budget alert count. Click it (or press `Alt+Shift+D`) to open the HUD with **7 horizontally scrollable tabs** (minimum 4 visible at once), plus an **Alerts Drawer** and **Command Palette** (`Alt+Shift+K`, or `Ctrl/Cmd+K` when focus is inside the HUD):
+During development you get a draggable bubble showing the health score, live FPS, and unacknowledged budget alert count. Click it (or press `Alt+Shift+D`) to open the HUD — press `Escape` or click outside the panel to close it automatically. It features **7 horizontally scrollable tabs** (minimum 4 visible at once), plus an **Alerts Drawer** and **Command Palette** (`Alt+Shift+K`, or `Ctrl/Cmd+K` when focus is inside the HUD):
 
 | Tab            | What it shows                                                                                                                                    |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |

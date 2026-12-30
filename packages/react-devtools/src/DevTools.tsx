@@ -203,6 +203,23 @@ export function DevTools(props: DevToolsProps) {
     mount,
   ]);
 
+  useEffect(() => {
+    if (!open || typeof document === "undefined") return;
+    const host = mount?.host;
+    if (!host) return;
+    const onPointerDown = (event: Event) => {
+      const path =
+        typeof event.composedPath === "function" ? event.composedPath() : [];
+      if (path.includes(host)) return;
+      if (event.target instanceof Node && host.contains(event.target)) return;
+      close();
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+    };
+  }, [open, mount, close]);
+
   const cssVars = useMemo(
     () => themeToCssVars(theme) as CSSProperties,
     [theme],

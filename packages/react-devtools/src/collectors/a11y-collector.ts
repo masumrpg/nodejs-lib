@@ -1,4 +1,5 @@
 import type { A11yIssue, A11yRect, A11yRuleId } from "../types";
+import { isDevToolsInternalDomNode } from "../utils/self-filter";
 
 interface Rgba {
   r: number;
@@ -134,7 +135,7 @@ function hasAccessibleName(el: Element, doc: Document): boolean {
 }
 
 function isSkippedElement(el: Element): boolean {
-  if (el.closest("[data-masumdev-devtools]")) return true;
+  if (isDevToolsInternalDomNode(el)) return true;
   if (el.closest("[aria-hidden='true']")) return true;
   return false;
 }

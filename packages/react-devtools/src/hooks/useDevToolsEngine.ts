@@ -6,7 +6,11 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { ComponentAdvisorStore, computeHealth } from "../advisor/advisor";
+import {
+  ComponentAdvisorStore,
+  computeHealth,
+  shouldIgnoreComponent,
+} from "../advisor/advisor";
 import { runA11yAudit } from "../collectors/a11y-collector";
 import { ConsoleCollector } from "../collectors/console-collector";
 import {
@@ -413,6 +417,7 @@ export function useDevToolsEngine(
       paused: pausedRef.current,
       onRenderEvent: (event) => {
         if (!timelineEnabledRef.current) return;
+        if (shouldIgnoreComponent(event.componentName)) return;
         timelineCollector.recordComponentRender(
           event,
           budgetsRef.current.maxRenderMs,

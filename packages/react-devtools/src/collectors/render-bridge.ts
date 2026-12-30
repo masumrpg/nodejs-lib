@@ -1,6 +1,10 @@
 import type { Change, Options } from "react-scan";
 import type { ComponentRenderEvent } from "../types";
 import type { ComponentAdvisorStore } from "../advisor/advisor";
+import {
+  isDevToolsComponentName,
+  isDevToolsInternalDomNode,
+} from "../utils/self-filter";
 import { setScanIgnorer } from "../utils/scan-ignore";
 
 interface ReactScanModule {
@@ -12,6 +16,7 @@ interface ReactScanModule {
 interface FiberLike {
   type?: unknown;
   return?: FiberLike | null;
+  stateNode?: unknown;
 }
 
 export interface RenderBridgeOptions {
@@ -60,14 +65,15 @@ function isInsideDevToolsSubtree(fiber: unknown): boolean {
   let current = fiber as FiberLike | null | undefined;
   let hops = 0;
   while (current && hops < 80) {
-    const name = getFiberComponentName(current);
     if (
-      name &&
-      (name.startsWith("DevTools") ||
-        name.startsWith("MasumDevTools") ||
-        name.startsWith("ReactScan") ||
-        name.startsWith("Hud"))
+      typeof Element !== "undefined" &&
+      current.stateNode instanceof Element &&
+      isDevToolsInternalDomNode(current.stateNode)
     ) {
+      return true;
+    }
+    const name = getFiberComponentName(current);
+    if (name && isDevToolsComponentName(name)) {
       return true;
     }
     current = current.return;

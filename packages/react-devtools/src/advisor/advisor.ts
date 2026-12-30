@@ -7,22 +7,10 @@ import {
   type DevToolsThresholds,
   type PerfVitalsSnapshot,
 } from "../types";
-
-const IGNORED_COMPONENT_PREFIXES = [
-  "DevTools",
-  "MasumDevTools",
-  "ReactScan",
-  "Anonymous",
-  "Suspense",
-  "ErrorBoundary",
-] as const;
+import { isDevToolsComponentName } from "../utils/self-filter";
 
 export function shouldIgnoreComponent(name: string): boolean {
-  const trimmed = name.trim();
-  if (!trimmed || trimmed.length < 2) return true;
-  return IGNORED_COMPONENT_PREFIXES.some((prefix) =>
-    trimmed.startsWith(prefix),
-  );
+  return isDevToolsComponentName(name);
 }
 
 export function classifyComponentPerf(

@@ -1,4 +1,5 @@
 import { DEFAULT_THRESHOLDS, type ResourceTimingEntry } from "../types";
+import { isDevToolsInternalUrl } from "../utils/self-filter";
 
 const SLOW_RESOURCE_MS = 300;
 const LARGE_RESOURCE_BYTES = 250 * 1024;
@@ -80,7 +81,7 @@ export class ResourceCollector {
   ingestEntries(list: readonly PerformanceResourceTiming[]): void {
     let added = false;
     for (const item of list) {
-      if (!item.name) continue;
+      if (!item.name || isDevToolsInternalUrl(item.name)) continue;
       const dedupeKey = `${item.name}|${Math.round(item.startTime)}`;
       if (this.seenKeys.has(dedupeKey)) continue;
       this.seenKeys.add(dedupeKey);

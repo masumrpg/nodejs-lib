@@ -4,6 +4,7 @@ import {
   type ConsoleLevel,
 } from "../types";
 import { serializeArg } from "../utils/serialize";
+import { isDevToolsInternalStack } from "../utils/self-filter";
 
 type ConsoleMethod = (...args: unknown[]) => void;
 
@@ -187,18 +188,44 @@ export class ConsoleCollector {
 
   ingestConsole(level: ConsoleLevel, args: readonly unknown[]): void {
     if (this.paused || !this.started) return;
+    const text = formatArgs(args);
+    if (
+      text.startsWith("[React Scan") ||
+      text.startsWith("[react-scan]")
+    ) {
+      return;
+    }
     const errArg = args.find((arg) => arg instanceof Error) as
       | Error
       | undefined;
     const capturedStack = errArg?.stack;
     let sourceName = parseCallerSource(capturedStack);
+    let callerStack = capturedStack;
     if (!sourceName && typeof Error !== "undefined") {
-      sourceName = parseCallerSource(new Error().stack);
+      callerStack = new Error().stack;
+      sourceName = parseCallerSource(callerStack);
+    }
+    if (
+      !capturedStack &&
+      callerStack &&
+      isDevToolsInternalStack(callerStack.split("\n").slice(0, 4).join("\n")) &&
+      !callerStack.includes("/test/")
+    ) {
+      const firstExternal = callerStack
+        .split("\n")
+        .slice(1)
+        .find(
+          (line) =>
+            line.trim().startsWith("at ") &&
+            !line.includes("console-collector") &&
+            !isDevToolsInternalStack(line),
+        );
+      if (!firstExternal) return;
     }
     this.push({
       level,
       args: args.map((arg) => serializeArg(arg)),
-      text: formatArgs(args),
+      text,
       stack: capturedStack,
       source: "console",
       sourceName,

@@ -5,6 +5,10 @@ import type {
   FiberTreeSnapshot,
 } from "../types";
 import { serializeArg } from "../utils/serialize";
+import {
+  isDevToolsComponentName,
+  isDevToolsInternalDomNode,
+} from "../utils/self-filter";
 
 export interface FiberLike {
   tag?: number;
@@ -89,11 +93,7 @@ function resolveKindAndName(fiber: FiberLike): {
 }
 
 function shouldSkipName(name: string): boolean {
-  return (
-    name.startsWith("DevTools") ||
-    name.startsWith("MasumDevTools") ||
-    name.startsWith("ReactScan")
-  );
+  return isDevToolsComponentName(name);
 }
 
 function extractProps(
@@ -172,7 +172,7 @@ export function findRootFiber(rootElement?: Element | null): FiberLike | null {
     const rootById = document.getElementById("root");
     if (rootById) candidates.push(rootById);
     for (const child of Array.from(document.body.children)) {
-      if (child.hasAttribute("data-masumdev-devtools")) continue;
+      if (isDevToolsInternalDomNode(child)) continue;
       if (child !== rootById) candidates.push(child);
     }
   }

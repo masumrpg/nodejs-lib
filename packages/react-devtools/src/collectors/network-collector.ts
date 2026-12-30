@@ -5,6 +5,7 @@ import {
   type NetworkInitiator,
   type NetworkSummary,
 } from "../types";
+import { isDevToolsInternalUrl } from "../utils/self-filter";
 
 const REDACTED_HEADER_KEYS = new Set([
   "authorization",
@@ -444,6 +445,7 @@ export class NetworkCollector {
 
   ingest(partial: Omit<NetworkEntry, "id" | "slow" | "route">): void {
     if (this.paused || !this.started) return;
+    if (isDevToolsInternalUrl(partial.url)) return;
     this.push(this.buildEntry(partial));
   }
 
