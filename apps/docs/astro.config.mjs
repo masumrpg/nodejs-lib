@@ -87,6 +87,10 @@ export default defineConfig({
           autogenerate: { directory: 'rn-qr-code' },
         },
         {
+          label: 'React DevTools',
+          autogenerate: { directory: 'react-devtools' },
+        },
+        {
           label: 'TSCheck',
           autogenerate: { directory: 'tscheck' },
         },

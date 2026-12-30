@@ -3,10 +3,126 @@ name: CI
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      force_native_build:
+        description: "Force building all 5 Rust native targets even if tscheck version is unchanged"
+        type: boolean
+        default: false
 
 jobs:
+  check-changes:
+    name: Check TSCheck Publish Status
+    runs-on: ubuntu-latest
+    outputs:
+      build_native: ${{ steps.check.outputs.build_native }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Compare local @masumdev/tscheck version with npm registry
+        id: check
+        shell: bash
+        env:
+          FORCE_NATIVE_BUILD: ${{ inputs.force_native_build || 'false' }}
+        run: |
+          bun -e '
+            import fs from "node:fs";
+            import { spawnSync } from "node:child_process";
+
+            const outputFile = process.env.GITHUB_OUTPUT;
+            const setOutput = (k, v) => {
+              if (outputFile) fs.appendFileSync(outputFile, `${k}=${v}\n`);
+              console.log(`${k}=${v}`);
+            };
+
+            if (process.env.FORCE_NATIVE_BUILD === "true") {
+              console.log("Manual force_native_build requested.");
+              setOutput("build_native", "true");
+              process.exit(0);
+            }
+
+            const pkg = JSON.parse(fs.readFileSync("packages/tscheck/package.json", "utf8"));
+            const localVersion = pkg.version;
+            const pkgName = pkg.name;
+
+            function parseSemVer(v) {
+              const m = String(v).trim().replace(/^[v^~]/, "").match(/^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?/);
+              if (!m) return null;
+              return {
+                major: Number(m[1]),
+                minor: Number(m[2]),
+                patch: Number(m[3]),
+                pre: m[4] ? m[4].split(".").map((p) => (/^\d+$/.test(p) ? Number(p) : p)) : [],
+              };
+            }
+
+            function compareSemVer(aStr, bStr) {
+              const a = parseSemVer(aStr);
+              const b = parseSemVer(bStr);
+              if (!a && !b) return 0;
+              if (!a) return -1;
+              if (!b) return 1;
+              for (const k of ["major", "minor", "patch"]) {
+                if (a[k] !== b[k]) return a[k] > b[k] ? 1 : -1;
+              }
+              if (a.pre.length === 0 && b.pre.length > 0) return 1;
+              if (a.pre.length > 0 && b.pre.length === 0) return -1;
+              const len = Math.max(a.pre.length, b.pre.length);
+              for (let i = 0; i < len; i++) {
+                const ap = a.pre[i];
+                const bp = b.pre[i];
+                if (ap === undefined) return -1;
+                if (bp === undefined) return 1;
+                if (ap === bp) continue;
+                const an = typeof ap === "number";
+                const bn = typeof bp === "number";
+                if (an && bn) return ap > bp ? 1 : -1;
+                if (an && !bn) return -1;
+                if (!an && bn) return 1;
+                return String(ap).localeCompare(String(bp)) > 0 ? 1 : -1;
+              }
+              return 0;
+            }
+
+            let remoteVersion = null;
+            try {
+              const url = `https://registry.npmjs.org/${encodeURIComponent(pkgName)}`;
+              const res = await fetch(url, { headers: { Accept: "application/vnd.npm.install-v1+json" } });
+              if (res.status === 404) {
+                remoteVersion = null;
+              } else if (res.ok) {
+                const data = await res.json();
+                remoteVersion = data["dist-tags"]?.latest ?? null;
+              } else {
+                throw new Error(`Registry HTTP ${res.status}`);
+              }
+            } catch (err) {
+              console.warn("Fetch failed, falling back to npm view:", err);
+              const r = spawnSync("npm", ["view", pkgName, "version", "--json"], { encoding: "utf8" });
+              if (r.status === 0 && r.stdout.trim()) {
+                const parsed = JSON.parse(r.stdout.trim());
+                remoteVersion = Array.isArray(parsed) ? parsed[parsed.length - 1] ?? null : parsed;
+              } else {
+                throw new Error(`Could not determine npm registry version for ${pkgName}: ${r.stderr || err}`);
+              }
+            }
+
+            console.log(`${pkgName}: local=${localVersion}, npm=${remoteVersion ?? "none"}`);
+            const shouldBuild = !remoteVersion || compareSemVer(localVersion, remoteVersion) > 0;
+            setOutput("build_native", shouldBuild ? "true" : "false");
+          '
+
   build-native:
     name: Build Rust (${{ matrix.target }})
+    needs: [check-changes]
+    if: needs.check-changes.outputs.build_native == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -96,7 +212,8 @@ jobs:
 
   test-and-audit:
     name: Test & Audit
-    needs: [build-native]
+    needs: [check-changes, build-native]
+    if: always() && needs.check-changes.result == 'success' && (needs.build-native.result == 'success' || needs.build-native.result == 'skipped')
     runs-on: ubuntu-latest
 
     steps:
@@ -109,6 +226,7 @@ jobs:
           bun-version: latest
 
       - name: Download Linux x64 native binary
+        if: needs.check-changes.outputs.build_native == 'true'
         uses: actions/download-artifact@v4
         with:
           name: tscheck-native-linux-x64-gnu
@@ -123,15 +241,17 @@ jobs:
         run: bun run build
 
       - name: Run TsCheck Package Test Suite & Coverage
+        if: needs.check-changes.outputs.build_native == 'true'
         run: bun run --cwd packages/tscheck test:coverage
 
       - name: Run Monorepo AST Audit
+        if: needs.check-changes.outputs.build_native == 'true'
         run: bun run audit --format github --fail-on-warning
 
   publish-packages:
     name: Auto Publish to NPM
-    needs: [build-native, test-and-audit]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [check-changes, build-native, test-and-audit]
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.check-changes.result == 'success' && needs.test-and-audit.result == 'success' && (needs.build-native.result == 'success' || needs.build-native.result == 'skipped')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -155,6 +275,7 @@ jobs:
           registry-url: 'https://registry.npmjs.org'
 
       - name: Download all native tscheck binaries
+        if: needs.build-native.result == 'success'
         uses: actions/download-artifact@v4
         with:
           pattern: tscheck-native-*
@@ -162,6 +283,7 @@ jobs:
           merge-multiple: false
 
       - name: Flatten native artifact folder layout
+        if: needs.build-native.result == 'success'
         shell: bash
         run: |
           mkdir -p collected-native
@@ -179,7 +301,7 @@ jobs:
         run: bun run publish:changed
         env:
           TSCHECK_SKIP_NATIVE_BUILD: "1"
-          TSCHECK_NATIVE_DIR: ${{ github.workspace }}/collected-native
+          TSCHECK_NATIVE_DIR: ${{ needs.build-native.result == 'success' && format('{0}/collected-native', github.workspace) || '' }}
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

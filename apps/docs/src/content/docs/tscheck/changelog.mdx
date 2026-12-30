@@ -6,6 +6,17 @@ sidebar:
 description: Release history and version notes for @masumdev/tscheck.
 ---
 
+### v1.0.1
+
+#### Fixed
+- **Single-File Target Discovery**: passing a single source file (e.g. `tscheck apps/web/src/App.tsx`) now walks up to the nearest `tsconfig.json` (or creates a virtual project) and scans that file instead of silently returning `0 filesScanned`.
+- **AST Parser Error Reporting**: surfaced `oxc_parser` diagnostics and fatal syntax errors as `parseErrors` in `AuditReport` (JSON, Markdown, HTML, AI prompt, GitHub annotations, and Ink UI). Files with parse errors no longer count as clean, and `--fail-on-warning` exits `1`.
+- **Comment-Token-Only Suppression Parsing**: switched Rust `CommentSuppressionMap` to read exclusively from `program.comments` and upgraded the exported TypeScript `CommentSuppressionMap` to scan real JS/TS comments, preventing strings/template literals from suppressing subsequent lines.
+- **HTML Report Zero Clean Count Display**: changed `cleanFilesCount || filesScanned` to `cleanFilesCount ?? filesScanned` so `0` clean files render accurately.
+- **Watch Mode Extensions**: expanded the `-w` / `--watch` regex to also monitor `.mjs` and `.cjs` files.
+
+---
+
 ### v1.0.0
 
 #### Added

@@ -1,6 +1,6 @@
 use crate::report::{AuditConfigInput, ProjectInfo};
 use globset::{Glob, GlobSet, GlobSetBuilder};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
@@ -372,6 +372,18 @@ pub fn find_source_files_recursively(dir: &Path, exclude: &[String]) -> Vec<Path
     results
 }
 
+fn find_nearest_tsconfig(start_dir: &Path, tsconfig_name: &str) -> Option<PathBuf> {
+    let mut current = Some(start_dir);
+    while let Some(dir) = current {
+        let candidate = dir.join(tsconfig_name);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+        current = dir.parent();
+    }
+    None
+}
+
 pub fn discover_projects(config: &AuditConfigInput) -> Vec<ProjectInfo> {
     let root_dir = config
         .root_dir
@@ -380,6 +392,9 @@ pub fn discover_projects(config: &AuditConfigInput) -> Vec<ProjectInfo> {
         .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
     let tsconfig_name = config.tsconfig_name.as_deref().unwrap_or("tsconfig.json");
     let mut search_dirs: Vec<PathBuf> = Vec::new();
+    let mut single_file_projects: HashMap<String, ProjectInfo> = HashMap::new();
+    let mut single_file_order: Vec<String> = Vec::new();
+    let mut saw_single_file = false;
 
     let has_explicit_workspaces = config
         .workspaces
@@ -404,13 +419,50 @@ pub fn discover_projects(config: &AuditConfigInput) -> Vec<ProjectInfo> {
                         }
                     }
                 } else {
-                    search_dirs.push(PathBuf::from(normalize_path_str(&root_dir.join(ws))));
+                    let resolved = PathBuf::from(normalize_path_str(&root_dir.join(ws)));
+                    if resolved.is_file() {
+                        saw_single_file = true;
+                        let file_name = resolved
+                            .file_name()
+                            .map(|s| s.to_string_lossy().to_string())
+                            .unwrap_or_default();
+                        if !is_source_file_name(&file_name) {
+                            continue;
+                        }
+                        let parent_dir = resolved.parent().unwrap_or(&root_dir);
+                        let (proj_root, tsconfig_str) =
+                            if let Some(ts_path) = find_nearest_tsconfig(parent_dir, tsconfig_name) {
+                                let ts_root = ts_path.parent().unwrap_or(parent_dir);
+                                (
+                                    PathBuf::from(normalize_path_str(ts_root)),
+                                    normalize_path_str(&ts_path),
+                                )
+                            } else {
+                                (PathBuf::from(normalize_path_str(parent_dir)), String::new())
+                            };
+                        let key = format!("{}::{}", normalize_path_str(&proj_root), tsconfig_str);
+                        let file_norm = normalize_path_str(&resolved);
+                        let entry = single_file_projects.entry(key.clone()).or_insert_with(|| {
+                            single_file_order.push(key.clone());
+                            ProjectInfo {
+                                name: read_package_name(&proj_root),
+                                tsconfig: tsconfig_str,
+                                root_dir: normalize_path_str(&proj_root),
+                                target_files: Vec::new(),
+                            }
+                        });
+                        if !entry.target_files.contains(&file_norm) {
+                            entry.target_files.push(file_norm);
+                        }
+                    } else {
+                        search_dirs.push(resolved);
+                    }
                 }
             }
         }
     }
 
-    if search_dirs.is_empty() {
+    if search_dirs.is_empty() && single_file_projects.is_empty() && !saw_single_file {
         let root_tsconfig = root_dir.join(tsconfig_name);
         if root_tsconfig.exists() {
             search_dirs.push(root_dir.clone());
@@ -425,7 +477,14 @@ pub fn discover_projects(config: &AuditConfigInput) -> Vec<ProjectInfo> {
                 name: read_package_name(dir),
                 tsconfig: normalize_path_str(&tsconfig_path),
                 root_dir: normalize_path_str(dir),
+                target_files: Vec::new(),
             });
+        }
+    }
+
+    for key in single_file_order {
+        if let Some(proj) = single_file_projects.remove(&key) {
+            projects.push(proj);
         }
     }
 
@@ -441,6 +500,7 @@ pub fn discover_projects(config: &AuditConfigInput) -> Vec<ProjectInfo> {
                         name: read_package_name(&dir),
                         tsconfig: String::new(),
                         root_dir: normalize_path_str(&dir),
+                        target_files: Vec::new(),
                     });
                 }
             }
@@ -451,6 +511,7 @@ pub fn discover_projects(config: &AuditConfigInput) -> Vec<ProjectInfo> {
                     name: read_package_name(&root_dir),
                     tsconfig: String::new(),
                     root_dir: normalize_path_str(&root_dir),
+                    target_files: Vec::new(),
                 });
             }
         }
@@ -525,6 +586,26 @@ pub fn collect_project_files(
 
     let mut files: Vec<PathBuf> = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
+
+    if !project.target_files.is_empty() {
+        for raw in &project.target_files {
+            let norm = PathBuf::from(normalize_path_str(Path::new(raw)));
+            if norm.is_file() && is_source_file_name(&norm.to_string_lossy()) {
+                let s = norm.to_string_lossy().to_string();
+                if seen.insert(s) {
+                    files.push(norm);
+                }
+            }
+        }
+        if let Some(git_set) = git_target_files {
+            files.retain(|p| {
+                let norm = normalize_path_str(p);
+                git_set.contains(&norm)
+            });
+        }
+        files.sort();
+        return (files, tsconfig);
+    }
 
     if let Some(explicit_files) = &tsconfig.files {
         for rel in explicit_files {
@@ -638,6 +719,74 @@ mod tests {
             ..Default::default()
         };
         assert!(discover_projects(&empty_cfg).is_empty());
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn discovers_single_file_with_nearest_tsconfig() {
+        let root = std::env::temp_dir().join(format!("tscheck-walk-single-ts-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let src_dir = root.join("apps/web/src");
+        fs::create_dir_all(&src_dir).unwrap();
+        fs::write(root.join("apps/web/package.json"), r#"{"name":"web"}"#).unwrap();
+        fs::write(root.join("apps/web/tsconfig.json"), r#"{"compilerOptions":{"jsx":"react-jsx"}}"#).unwrap();
+        let app_file = src_dir.join("App.tsx");
+        fs::write(&app_file, "export const x = 1;").unwrap();
+
+        let cfg = AuditConfigInput {
+            root_dir: Some(root.to_string_lossy().to_string()),
+            workspaces: Some(vec!["apps/web/src/App.tsx".to_string()]),
+            ..Default::default()
+        };
+        let projects = discover_projects(&cfg);
+        assert_eq!(projects.len(), 1);
+        assert_eq!(projects[0].name, "web");
+        assert!(projects[0].tsconfig.ends_with("apps/web/tsconfig.json"));
+        assert_eq!(projects[0].target_files.len(), 1);
+        assert!(projects[0].target_files[0].ends_with("apps/web/src/App.tsx"));
+
+        let (files, _) = collect_project_files(&projects[0], &[], None);
+        assert_eq!(files.len(), 1);
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn discovers_single_file_without_tsconfig_as_virtual_project() {
+        let root = std::env::temp_dir().join(format!("tscheck-walk-single-virt-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let file = root.join("solo.ts");
+        fs::write(&file, "export const solo: any = 1;").unwrap();
+
+        let cfg = AuditConfigInput {
+            root_dir: Some(root.to_string_lossy().to_string()),
+            workspaces: Some(vec!["solo.ts".to_string()]),
+            ..Default::default()
+        };
+        let projects = discover_projects(&cfg);
+        assert_eq!(projects.len(), 1);
+        assert!(projects[0].tsconfig.is_empty());
+        assert_eq!(projects[0].target_files.len(), 1);
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn ignores_non_source_single_file_target() {
+        let root = std::env::temp_dir().join(format!("tscheck-walk-single-md-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("README.md"), "# docs").unwrap();
+        fs::write(root.join("tsconfig.json"), "{}").unwrap();
+
+        let cfg = AuditConfigInput {
+            root_dir: Some(root.to_string_lossy().to_string()),
+            workspaces: Some(vec!["README.md".to_string()]),
+            ..Default::default()
+        };
+        assert!(discover_projects(&cfg).is_empty());
 
         let _ = fs::remove_dir_all(&root);
     }

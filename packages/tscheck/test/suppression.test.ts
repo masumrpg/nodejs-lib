@@ -64,4 +64,20 @@ describe("CommentSuppressionMap", () => {
     expect(map.isSuppressed(3, "noExplicitAny")).toBe(true);
     expect(map.isSuppressed(4, "deprecated")).toBe(true);
   });
+
+  it("ignores directives inside string and template literals", () => {
+    const code = [
+      'const doc = "/* tscheck-disable any */";',
+      "const single = '// tscheck-ignore-next-line any';",
+      "const x: any = doc;",
+      "const tmpl = `/* tscheck-disable */ ${single}`;",
+      "const y: any = tmpl;",
+      "const z: any = 1; // tscheck-ignore any",
+    ].join("\n");
+    const map = new CommentSuppressionMap(code);
+
+    expect(map.isSuppressed(3, "noExplicitAny")).toBe(false);
+    expect(map.isSuppressed(5, "noExplicitAny")).toBe(false);
+    expect(map.isSuppressed(6, "noExplicitAny")).toBe(true);
+  });
 });

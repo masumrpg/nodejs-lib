@@ -55,7 +55,7 @@ function setupFileWatcher(
       }
 
       const isTsFile =
-        /\.(tsx?|jsx?|mts|cts)$/.test(filename) && !filename.endsWith(".d.ts");
+        /\.(tsx?|jsx?|mts|cts|mjs|cjs)$/.test(filename) && !filename.endsWith(".d.ts");
       const isConfigFile = filename.includes("tscheck");
 
       if (isTsFile || isConfigFile) {
@@ -70,11 +70,13 @@ function setupFileWatcher(
             const report = await runAuditEngine(auditConfig);
             writeAuditReports(report, auditConfig);
 
+            const parseErrCount = report.summary.totalParseErrors || 0;
             const totalIssues =
               report.summary.totalDeprecatedUsages +
               report.summary.totalUnusedItems +
               report.summary.totalAnyUsages +
-              (report.summary.totalCircularDependencies || 0);
+              (report.summary.totalCircularDependencies || 0) +
+              parseErrCount;
 
             if (totalIssues === 0) {
               console.log(
@@ -84,8 +86,9 @@ function setupFileWatcher(
               console.log(
                 `  \x1b[33m[WARN]\x1b[0m ${totalIssues} issue(s) detected: ` +
                   `D:${report.summary.totalDeprecatedUsages} U:${report.summary.totalUnusedItems} ` +
-                  `A:${report.summary.totalAnyUsages} C:${report.summary.totalCircularDependencies || 0} ` +
-                  `in ${report.durationMs}ms\n`
+                  `A:${report.summary.totalAnyUsages} C:${report.summary.totalCircularDependencies || 0}` +
+                  (parseErrCount > 0 ? ` P:${parseErrCount}` : "") +
+                  ` in ${report.durationMs}ms\n`
               );
             }
           } catch (err) {
@@ -200,7 +203,8 @@ program
           report.summary.totalDeprecatedUsages > 0 ||
           report.summary.totalUnusedItems > 0 ||
           report.summary.totalAnyUsages > 0 ||
-          (report.summary.totalCircularDependencies || 0) > 0;
+          (report.summary.totalCircularDependencies || 0) > 0 ||
+          (report.summary.totalParseErrors || 0) > 0;
 
         if (finalConfig.failOnWarning && hasViolations) {
           process.exitCode = 1;
@@ -221,7 +225,8 @@ program
           report.summary.totalDeprecatedUsages > 0 ||
           report.summary.totalUnusedItems > 0 ||
           report.summary.totalAnyUsages > 0 ||
-          (report.summary.totalCircularDependencies || 0) > 0;
+          (report.summary.totalCircularDependencies || 0) > 0 ||
+          (report.summary.totalParseErrors || 0) > 0;
 
         if (finalConfig.failOnWarning && hasViolations) {
           process.exitCode = 1;
@@ -242,7 +247,8 @@ program
           report.summary.totalDeprecatedUsages > 0 ||
           report.summary.totalUnusedItems > 0 ||
           report.summary.totalAnyUsages > 0 ||
-          (report.summary.totalCircularDependencies || 0) > 0;
+          (report.summary.totalCircularDependencies || 0) > 0 ||
+          (report.summary.totalParseErrors || 0) > 0;
 
         if (finalConfig.failOnWarning && hasViolations) {
           process.exitCode = 1;

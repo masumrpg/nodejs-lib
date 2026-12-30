@@ -1,6 +1,6 @@
 use crate::report::{
     AnyTypeUsage, AuditConfigInput, AuditReport, AuditSummary, CircularDependency, DeprecatedUsage,
-    LineIndex, ProgressEvent, UnusedItem, WorkspaceScanResult,
+    LineIndex, ParseError, ProgressEvent, UnusedItem, WorkspaceScanResult,
 };
 use crate::rules::any::check_explicit_any;
 use crate::rules::circular::{build_resolver, detect_cycles, extract_import_edges, ImportEdge};
@@ -26,6 +26,7 @@ struct FileScanOutput {
     deprecated: Vec<DeprecatedUsage>,
     unused: Vec<UnusedItem>,
     any_usages: Vec<AnyTypeUsage>,
+    parse_errors: Vec<ParseError>,
     suppressed_count: u32,
     edges: Vec<ImportEdge>,
     suppression_map: CommentSuppressionMap,
@@ -59,6 +60,7 @@ where
     let mut all_unused: Vec<UnusedItem> = Vec::new();
     let mut all_any: Vec<AnyTypeUsage> = Vec::new();
     let mut all_circular: Vec<CircularDependency> = Vec::new();
+    let mut all_parse_errors: Vec<ParseError> = Vec::new();
     let mut workspace_results: Vec<WorkspaceScanResult> = Vec::new();
     let mut total_files_scanned: u32 = 0;
     let mut total_suppressed_count: u32 = 0;
@@ -155,10 +157,33 @@ where
                 }
 
                 let line_index = LineIndex::new(src);
-                let suppression = CommentSuppressionMap::from_source(src);
                 let alloc = Allocator::default();
                 let st = SourceType::from_path(p).unwrap_or_else(|_| SourceType::ts());
                 let parsed = Parser::new(&alloc, src, st).parse();
+                let suppression =
+                    CommentSuppressionMap::from_program(&parsed.program, src, &line_index);
+
+                let mut parse_errors: Vec<ParseError> = Vec::new();
+                for err in &parsed.diagnostics {
+                    let offset = err.labels.first().map(|l| l.offset() as usize).unwrap_or(0);
+                    let (line, column) = line_index.line_col(src, offset);
+                    parse_errors.push(ParseError {
+                        file: norm.clone(),
+                        line,
+                        column,
+                        message: err.message.to_string(),
+                        package: proj.name.clone(),
+                    });
+                }
+                if parsed.fatal_error && parse_errors.is_empty() {
+                    parse_errors.push(ParseError {
+                        file: norm.clone(),
+                        line: 1,
+                        column: 1,
+                        message: "Fatal syntax error prevented parsing this file".to_string(),
+                        package: proj.name.clone(),
+                    });
+                }
 
                 let edges = if check_circular {
                     extract_import_edges(p, src, &line_index, &resolver, &parsed.program)
@@ -220,6 +245,7 @@ where
                     deprecated,
                     unused,
                     any_usages,
+                    parse_errors,
                     suppressed_count: sup_count,
                     edges,
                     suppression_map: suppression,
@@ -247,6 +273,7 @@ where
         let mut proj_dep = 0u32;
         let mut proj_unused = 0u32;
         let mut proj_any = 0u32;
+        let mut proj_parse_errors = 0u32;
 
         // Sort deterministically by file path
         let mut sorted_outputs = outputs;
@@ -256,18 +283,22 @@ where
             proj_files += 1;
             total_files_scanned += 1;
             total_suppressed_count += o.suppressed_count;
-            let has_violation =
-                !o.deprecated.is_empty() || !o.unused.is_empty() || !o.any_usages.is_empty();
+            let has_violation = !o.deprecated.is_empty()
+                || !o.unused.is_empty()
+                || !o.any_usages.is_empty()
+                || !o.parse_errors.is_empty();
             if !has_violation {
                 clean_files_count += 1;
             }
             proj_dep += o.deprecated.len() as u32;
             proj_unused += o.unused.len() as u32;
             proj_any += o.any_usages.len() as u32;
+            proj_parse_errors += o.parse_errors.len() as u32;
 
             all_deprecated.extend(o.deprecated);
             all_unused.extend(o.unused);
             all_any.extend(o.any_usages);
+            all_parse_errors.extend(o.parse_errors);
         }
 
         let ws_result = WorkspaceScanResult {
@@ -278,6 +309,7 @@ where
             unused_count: proj_unused,
             any_count: proj_any,
             circular_count: proj_circular,
+            parse_errors_count: proj_parse_errors,
         };
         workspace_results.push(ws_result.clone());
 
@@ -298,6 +330,7 @@ where
             total_unused_items: all_unused.len() as u32,
             total_any_usages: all_any.len() as u32,
             total_circular_dependencies: all_circular.len() as u32,
+            total_parse_errors: all_parse_errors.len() as u32,
             suppressed_count: total_suppressed_count,
             fixed_count: 0,
             files_scanned: total_files_scanned,
@@ -308,6 +341,7 @@ where
         unused_items: all_unused,
         any_usages: all_any,
         circular_dependencies: all_circular,
+        parse_errors: all_parse_errors,
         workspaces: workspace_results,
     };
 

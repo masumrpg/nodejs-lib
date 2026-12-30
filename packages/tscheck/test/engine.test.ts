@@ -192,4 +192,64 @@ describe("engine", () => {
     const nowFormatted = formatServerTimestamp();
     expect(nowFormatted).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} \((GMT[+-]\d{2}:\d{2}|UTC)\)$/);
   });
+
+  it("audits a single-file target using nearest tsconfig and detects explicit any", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "tscheck-eng-single-file-"));
+    const srcDir = path.join(tmpDir, "apps", "web", "src");
+    fs.mkdirSync(srcDir, { recursive: true });
+    fs.writeFileSync(path.join(tmpDir, "apps", "web", "package.json"), JSON.stringify({ name: "web-sample" }));
+    fs.writeFileSync(
+      path.join(tmpDir, "apps", "web", "tsconfig.json"),
+      JSON.stringify({ compilerOptions: { jsx: "react-jsx", strict: true }, include: ["src"] })
+    );
+    fs.writeFileSync(path.join(srcDir, "other.ts"), "export const other: any = 1;\n");
+    fs.writeFileSync(path.join(srcDir, "App.tsx"), "export const App = (x: any) => <div>{String(x)}</div>;\n");
+
+    const report = await runAuditEngine({
+      rootDir: tmpDir,
+      workspaces: ["apps/web/src/App.tsx"],
+    });
+
+    expect(report.summary.workspacesScanned).toBe(1);
+    expect(report.summary.filesScanned).toBe(1);
+    expect(report.summary.totalAnyUsages).toBe(1);
+    expect(report.workspaces[0].name).toBe("web-sample");
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it("reports parse errors and marks files with syntax errors as not clean", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "tscheck-eng-parse-err-"));
+    fs.writeFileSync(path.join(tmpDir, "tsconfig.json"), JSON.stringify({}));
+    fs.writeFileSync(path.join(tmpDir, "broken.ts"), "export const before: any = 1;\nconst broken: any = ;\n");
+
+    const report = await runAuditEngine({
+      rootDir: tmpDir,
+      workspaces: ["."],
+    });
+
+    expect(report.summary.filesScanned).toBe(1);
+    expect(report.summary.cleanFilesCount).toBe(0);
+    expect(report.summary.totalParseErrors ?? 0).toBeGreaterThanOrEqual(1);
+    expect((report.parseErrors ?? []).length).toBeGreaterThanOrEqual(1);
+    expect(report.workspaces[0].parseErrorsCount ?? 0).toBeGreaterThanOrEqual(1);
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it("does not allow suppression-like string literals to suppress real any usages", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "tscheck-eng-str-sup-"));
+    fs.writeFileSync(path.join(tmpDir, "tsconfig.json"), JSON.stringify({}));
+    fs.writeFileSync(
+      path.join(tmpDir, "str-suppress.ts"),
+      'export const doc = "/* tscheck-disable any */";\nexport const leakedAny: any = doc;\n'
+    );
+
+    const report = await runAuditEngine({
+      rootDir: tmpDir,
+      workspaces: ["."],
+    });
+
+    expect(report.summary.suppressedCount).toBe(0);
+    expect(report.summary.totalAnyUsages).toBe(1);
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
 });

@@ -28,6 +28,7 @@ describe("Ink UI Components", () => {
     unusedCount: 4,
     anyCount: 5,
     circularCount: 1,
+    parseErrorsCount: 1,
   };
 
   const mockFullReport: AuditReport = {
@@ -40,6 +41,7 @@ describe("Ink UI Components", () => {
       totalUnusedItems: 7,
       totalAnyUsages: 7,
       totalCircularDependencies: 1,
+      totalParseErrors: 1,
       cleanFilesCount: 18,
       suppressedCount: 2,
       fixedCount: 3,
@@ -79,6 +81,15 @@ describe("Ink UI Components", () => {
         line: 1,
         column: 1,
         codeSnippet: "import './b'",
+      },
+    ],
+    parseErrors: [
+      {
+        package: "@masumdev/violation-pkg",
+        file: "/src/broken.ts",
+        line: 2,
+        column: 12,
+        message: "Unexpected token",
       },
     ],
   };
@@ -146,6 +157,7 @@ describe("Ink UI Components", () => {
     );
     expect(violFrame()).toContain("@masumdev/violation-pkg");
     expect(violFrame()).toContain("D:3");
+    expect(violFrame()).toContain("P:1");
 
     const { lastFrame: scanFrame } = render(
       <WorkspaceCard workspace={mockWorkspaceClean} status="scanning" />
@@ -160,6 +172,8 @@ describe("Ink UI Components", () => {
     expect(frame).toContain("Files Scanned");
     expect(frame).toContain("Deprecated API Usages");
     expect(frame).toContain("Explicit any Type Annotations");
+    expect(frame).toContain("Parse Errors");
+    expect(frame).toContain("[PARSE ERRORS PREVIEW]");
   });
 
   it("renders InteractiveExplorer with search bar and handles exit commands", () => {
@@ -177,6 +191,7 @@ describe("Ink UI Components", () => {
     expect(lastFrame()).toContain("Deprecated Usages");
     expect(lastFrame()).toContain("Unused Items");
     expect(lastFrame()).toContain("Explicit Any Usages");
+    expect(lastFrame()).toContain("Parse Errors");
 
     stdin.write("\r");
 

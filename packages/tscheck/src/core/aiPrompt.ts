@@ -11,7 +11,8 @@ export function generateAiPrompt(report: AuditReport): string {
   lines.push("");
   lines.push("> **Task**: Remediate the TypeScript code audit issues listed below. Follow strict type safety, zero `any` tolerance, and preserve existing runtime behavior.");
   lines.push("");
-  lines.push(`**Audit Summary**: ${report.summary.filesScanned} files scanned, ${report.summary.totalDeprecatedUsages} deprecated, ${report.summary.totalUnusedItems} unused, ${report.summary.totalAnyUsages} explicit any, ${report.summary.totalCircularDependencies} circular dependencies.`);
+  const parseErrorCount = report.summary.totalParseErrors ?? report.parseErrors?.length ?? 0;
+  lines.push(`**Audit Summary**: ${report.summary.filesScanned} files scanned, ${report.summary.totalDeprecatedUsages} deprecated, ${report.summary.totalUnusedItems} unused, ${report.summary.totalAnyUsages} explicit any, ${report.summary.totalCircularDependencies} circular dependencies, ${parseErrorCount} parse errors.`);
   lines.push("");
 
   // Group all issues by file
@@ -22,35 +23,43 @@ export function generateAiPrompt(report: AuditReport): string {
       unused: typeof report.unusedItems;
       any: typeof report.anyUsages;
       circular: typeof report.circularDependencies;
+      parseErrors: NonNullable<typeof report.parseErrors>;
     }
   >();
 
   for (const item of report.deprecatedUsages) {
     if (!fileIssuesMap.has(item.file)) {
-      fileIssuesMap.set(item.file, { deprecated: [], unused: [], any: [], circular: [] });
+      fileIssuesMap.set(item.file, { deprecated: [], unused: [], any: [], circular: [], parseErrors: [] });
     }
     fileIssuesMap.get(item.file)!.deprecated.push(item);
   }
 
   for (const item of report.unusedItems) {
     if (!fileIssuesMap.has(item.file)) {
-      fileIssuesMap.set(item.file, { deprecated: [], unused: [], any: [], circular: [] });
+      fileIssuesMap.set(item.file, { deprecated: [], unused: [], any: [], circular: [], parseErrors: [] });
     }
     fileIssuesMap.get(item.file)!.unused.push(item);
   }
 
   for (const item of report.anyUsages) {
     if (!fileIssuesMap.has(item.file)) {
-      fileIssuesMap.set(item.file, { deprecated: [], unused: [], any: [], circular: [] });
+      fileIssuesMap.set(item.file, { deprecated: [], unused: [], any: [], circular: [], parseErrors: [] });
     }
     fileIssuesMap.get(item.file)!.any.push(item);
   }
 
   for (const item of report.circularDependencies) {
     if (!fileIssuesMap.has(item.file)) {
-      fileIssuesMap.set(item.file, { deprecated: [], unused: [], any: [], circular: [] });
+      fileIssuesMap.set(item.file, { deprecated: [], unused: [], any: [], circular: [], parseErrors: [] });
     }
     fileIssuesMap.get(item.file)!.circular.push(item);
+  }
+
+  for (const item of report.parseErrors ?? []) {
+    if (!fileIssuesMap.has(item.file)) {
+      fileIssuesMap.set(item.file, { deprecated: [], unused: [], any: [], circular: [], parseErrors: [] });
+    }
+    fileIssuesMap.get(item.file)!.parseErrors.push(item);
   }
 
   if (fileIssuesMap.size === 0) {
@@ -107,6 +116,14 @@ export function generateAiPrompt(report: AuditReport): string {
       lines.push(`  - Snippet: \`${c.codeSnippet}\``);
       lines.push(`  - Suggested Fix: **Extract shared types into a leaf file or use \`import type\`**`);
       lines.push(`  - Ignore Directive: \`// tscheck-ignore-next-line circular\``);
+      lines.push("");
+    }
+
+    // Parse Errors
+    for (const p of issues.parseErrors) {
+      lines.push(`- **[PARSE ERROR]** Line ${p.line}:${p.column}`);
+      lines.push(`  - Message: ${p.message}`);
+      lines.push(`  - Suggested Fix: **Fix the syntax error in this file and re-run tscheck so all rules can analyze it**`);
       lines.push("");
     }
   }
