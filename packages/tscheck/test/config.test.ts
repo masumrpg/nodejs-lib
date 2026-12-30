@@ -43,7 +43,8 @@ describe("resolveTsCheckConfig", () => {
       },
     });
 
-    expect(normalized.rootDir).toBe("/app/root");
+    const expectedRoot = path.resolve("/app/root");
+    expect(normalized.rootDir).toBe(expectedRoot);
     expect(normalized.editor).toBe("cursor");
     expect(normalized.reporters.editor).toBe("cursor");
     expect(normalized.port).toBe(8080);
@@ -52,7 +53,7 @@ describe("resolveTsCheckConfig", () => {
     expect(normalized.reporters.serve).toBe(true);
     expect(normalized.open).toBe(true);
     expect(normalized.reporters.open).toBe(true);
-    expect(normalized.reporters.outputDir).toBe("/app/root/.temp/custom-out");
+    expect(normalized.reporters.outputDir).toBe(path.resolve(expectedRoot, ".temp/custom-out"));
   });
 
   it("applies CLI overrides over user config", () => {
@@ -87,7 +88,7 @@ describe("loadConfig (100% Pure TypeScript / JavaScript)", () => {
 
     const { config, configPath } = await loadConfig(jsPath);
     expect(configPath).toBe(jsPath);
-    expect(config.rootDir).toBe("/ts-config/dir");
+    expect(config.rootDir).toBe(path.resolve("/ts-config/dir"));
     expect(config.rules?.circular).toBe(false);
 
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -119,7 +120,7 @@ describe("loadConfig (100% Pure TypeScript / JavaScript)", () => {
 
     const { config, configPath } = await loadConfig(undefined, subDir);
     expect(configPath).toBe(cfgPath);
-    expect(config.rootDir).toBe("/discovered/root");
+    expect(config.rootDir).toBe(path.resolve("/discovered/root"));
 
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   });
