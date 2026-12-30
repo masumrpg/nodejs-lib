@@ -96,3 +96,25 @@ npx @masumdev/tscheck
 # or
 bunx @masumdev/tscheck
 ```
+
+---
+
+## Rust Native Binaries & Runtime Requirements
+
+Starting in **`v1.0.0`**, `@masumdev/tscheck` requires **no `typescript` package at runtime** and ships prebuilt stripped LTO Rust native addons (`napi-rs` + `oxc`) inside the single npm package for 5 platforms:
+
+| OS / Architecture | Rust Target Triple | Bundled Path |
+| :--- | :--- | :--- |
+| Linux x64 (glibc) | `x86_64-unknown-linux-gnu` | `dist/native/linux-x64-gnu/` |
+| Linux ARM64 (glibc) | `aarch64-unknown-linux-gnu` | `dist/native/linux-arm64-gnu/` |
+| macOS Apple Silicon | `aarch64-apple-darwin` | `dist/native/darwin-arm64/` |
+| macOS Intel | `x86_64-apple-darwin` | `dist/native/darwin-x64/` |
+| Windows x64 (MSVC) | `x86_64-pc-windows-msvc` | `dist/native/win32-x64-msvc/` |
+
+Works seamlessly in both **Node.js** and **Bun**. If you need to compile the native addon from source on a supported host (requires Rust/`cargo`), run:
+
+```bash
+bun run --cwd packages/tscheck build:native
+```
+
+To point the loader at a custom `.node` binary, set the `TSCHECK_NATIVE_PATH` environment variable.

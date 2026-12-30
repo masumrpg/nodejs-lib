@@ -6,6 +6,36 @@ sidebar:
 description: Release history and version notes for @masumdev/tscheck.
 ---
 
+### v1.0.0
+
+#### Added
+- **Native Rust AST Analysis Engine (`napi-rs` + `oxc`)**:
+  - Replaced the runtime TypeScript Compiler API (`ts.createProgram` / `getTypeChecker`) with a parallel Rust native addon built on `oxc_parser`, `oxc_semantic`, `oxc_resolver`, `ignore`/`globset`, and `rayon`.
+  - Streams per-workspace and throttled per-file progress events to the Ink terminal UI via `napi-rs` `ThreadsafeFunction`.
+  - Preserves all CLI flags (`--staged`, `--since`, `--fix`, `--serve`, `--ai`, `--format github`, `-w`, `-i`), config loading (`tscheck.config.ts`), reporters, and public TypeScript API exports.
+- **Single-Package Cross-Platform Native Distribution**:
+  - Bundles stripped LTO `.node` binaries under `dist/native/<platform>-<arch>/` for 5 CI-built targets: `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, `aarch64-apple-darwin`, `x86_64-apple-darwin`, and `x86_64-pc-windows-msvc`.
+  - Added `TSCHECK_NATIVE_PATH`, `TSCHECK_NATIVE_DIR`, and `TSCHECK_SKIP_NATIVE_BUILD` build/loader controls and wired Turborepo `tasks.build.env` passthrough.
+- **Parity & Unit Test Coverage**:
+  - Added native parity integration tests plus 8 Rust unit tests covering JSONC stripping, explicit target discovery, comment suppressions, and DFS-order-independent circular cycle suppression.
+
+#### Changed & Fixed
+- **Zero Runtime `typescript` Dependency**:
+  - Moved `typescript` from `dependencies` to `devDependencies`; clean installs run in both Node.js and Bun with no `typescript` package present.
+- **Performance & Memory (308 files / 11 workspaces)**:
+  - Internal audit duration (`durationMs`): `31,936 ms` to `298 ms` (107.2x faster).
+  - End-to-end wall clock: `32.80 s` to `0.52 s` (63.1x faster).
+  - User CPU time: `65.27 s` to `0.92 s` (70.9x less).
+  - Peak RSS memory: `~2.24 GB` (`2,292,028 KB`) to `~89.2 MB` (`91,320 KB`) (25.1x lower).
+- **Circular Suppression Determinism**:
+  - Fixed cycle suppression checks to inspect every cycle edge (`u -> v`) against its own edge line or line 1 so `// tscheck-ignore-next-line circular` works regardless of DFS traversal start order.
+- **Explicit Target Discovery**:
+  - Fixed `discoverProjects` so explicit positional targets without a `tsconfig.json` (e.g., `tscheck packages/tscheck/src` or an external temp directory with `--fix`) scan only that target directory instead of falling back to `rootDir`.
+- **Legacy Rule Cleanup**:
+  - Removed deprecated TypeScript-compiler-based `src/core/rules/*.ts` modules in favor of the Rust engine and pure-JS/facade helpers (`circularFacade.ts`, `deprecatedHelpers.ts`, `suppression.ts`).
+
+---
+
 ### v0.3.0
 
 #### Added

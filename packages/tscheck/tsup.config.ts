@@ -5,7 +5,7 @@ export default defineConfig([
     entry: { index: "src/index.ts" },
     format: ["cjs", "esm"],
     dts: true,
-    clean: true,
+    clean: false,
     outDir: "dist",
     tsconfig: "tsconfig.build.json",
   },

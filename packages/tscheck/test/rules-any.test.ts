@@ -1,10 +1,25 @@
 import { describe, it, expect } from "bun:test";
-import * as ts from "typescript";
-import { checkExplicitAnyUsages } from "../src/core/rules/anyType.js";
-import { CommentSuppressionMap } from "../src/core/suppression.js";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import * as os from "node:os";
+import { runAuditEngine } from "../src/core/engine.js";
+
+async function auditSnippet(code: string) {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "tscheck-any-"));
+  try {
+    fs.writeFileSync(path.join(tmpDir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true } }));
+    fs.writeFileSync(path.join(tmpDir, "test.ts"), code);
+    return await runAuditEngine({
+      rootDir: tmpDir,
+      rules: { deprecated: false, unused: false, circular: false, noExplicitAny: true },
+    });
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
 
 describe("rules/anyType", () => {
-  it("detects explicit any in variables, parameters, return types, properties, and assertions", () => {
+  it("detects explicit any in variables, parameters, return types, properties, and assertions", async () => {
     const code = `
       const x: any = 10;
       class Sample {
@@ -17,13 +32,11 @@ describe("rules/anyType", () => {
       }
     `;
 
-    const sourceFile = ts.createSourceFile("test.ts", code, ts.ScriptTarget.Latest, true);
-    const { items, suppressedCount } = checkExplicitAnyUsages(sourceFile, "test-pkg");
+    const report = await auditSnippet(code);
+    expect(report.summary.suppressedCount).toBe(0);
+    expect(report.anyUsages.length).toBe(6);
 
-    expect(suppressedCount).toBe(0);
-    expect(items.length).toBe(6);
-
-    const contexts = items.map((i) => i.context);
+    const contexts = report.anyUsages.map((i) => i.context);
     expect(contexts.some((c) => c.includes("variable"))).toBe(true);
     expect(contexts.some((c) => c.includes("property"))).toBe(true);
     expect(contexts.some((c) => c.includes("parameter"))).toBe(true);
@@ -32,20 +45,17 @@ describe("rules/anyType", () => {
     expect(contexts.some((c) => c.includes("generic type argument"))).toBe(true);
   });
 
-  it("handles suppressed explicit any usages", () => {
+  it("handles suppressed explicit any usages", async () => {
     const code = `
       // tscheck-ignore-next-line any
       const x: any = 10;
     `;
-    const sourceFile = ts.createSourceFile("test.ts", code, ts.ScriptTarget.Latest, true);
-    const suppression = new CommentSuppressionMap(sourceFile);
-    const { items, suppressedCount } = checkExplicitAnyUsages(sourceFile, "test-pkg", suppression);
-
-    expect(items.length).toBe(0);
-    expect(suppressedCount).toBe(1);
+    const report = await auditSnippet(code);
+    expect(report.anyUsages.length).toBe(0);
+    expect(report.summary.suppressedCount).toBe(1);
   });
 
-  it("does not report typed variables", () => {
+  it("does not report typed variables", async () => {
     const code = `
       const x: number = 10;
       function foo(param: string): string {
@@ -53,8 +63,7 @@ describe("rules/anyType", () => {
       }
     `;
 
-    const sourceFile = ts.createSourceFile("test.ts", code, ts.ScriptTarget.Latest, true);
-    const { items } = checkExplicitAnyUsages(sourceFile, "test-pkg");
-    expect(items.length).toBe(0);
+    const report = await auditSnippet(code);
+    expect(report.anyUsages.length).toBe(0);
   });
 });

@@ -1,10 +1,12 @@
-import * as ts from "typescript";
-
 export type RuleCategory =
   | "deprecated"
   | "unused"
   | "noExplicitAny"
   | "circular";
+
+export interface SourceTextLike {
+  getFullText(): string;
+}
 
 interface LineSuppression {
   rules: Set<string>;
@@ -19,9 +21,15 @@ interface RangeSuppression {
 export class CommentSuppressionMap {
   private lineDirectives = new Map<number, LineSuppression>();
   private rangeDirectives: RangeSuppression[] = [];
+  private rawText: string;
 
-  constructor(sourceFile: ts.SourceFile) {
-    this.parseComments(sourceFile);
+  constructor(source: string | SourceTextLike) {
+    this.rawText = typeof source === "string" ? source : source.getFullText();
+    this.parseComments(this.rawText);
+  }
+
+  public getRawText(): string {
+    return this.rawText;
   }
 
   private normalizeRule(raw: string): string {
@@ -30,8 +38,7 @@ export class CommentSuppressionMap {
     return lower;
   }
 
-  private parseComments(sourceFile: ts.SourceFile): void {
-    const text = sourceFile.getFullText();
+  private parseComments(text: string): void {
     const lines = text.split("\n");
 
     let currentDisabledStart: { line: number; rules: Set<string> } | null = null;
