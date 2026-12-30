@@ -1,0 +1,102 @@
+{
+  "name": "@masumdev/react-devtools",
+  "version": "0.2.0",
+  "description": "A polished, dev-only in-app React DevTools HUD for web apps. Track FPS, Web Vitals, unnecessary renders, and console output with automatic production stripping and full theming/customization support.",
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "development": {
+        "import": "./dist/dev.mjs",
+        "require": "./dist/dev.js"
+      },
+      "production": {
+        "import": "./dist/prod.mjs",
+        "require": "./dist/prod.js"
+      },
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js",
+      "default": "./dist/index.mjs"
+    },
+    "./dev": {
+      "types": "./dist/dev.d.ts",
+      "import": "./dist/dev.mjs",
+      "require": "./dist/dev.js"
+    },
+    "./prod": {
+      "types": "./dist/prod.d.ts",
+      "import": "./dist/prod.mjs",
+      "require": "./dist/prod.js"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "import": "./dist/vite.mjs",
+      "require": "./dist/vite.js"
+    },
+    "./webpack": {
+      "types": "./dist/webpack.d.ts",
+      "import": "./dist/webpack.mjs",
+      "require": "./dist/webpack.js"
+    },
+    "./theme": {
+      "types": "./dist/theme.d.ts",
+      "import": "./dist/theme.mjs",
+      "require": "./dist/theme.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "clean": "rm -rf dist",
+    "test": "bun test",
+    "test:coverage": "bun test --coverage"
+  },
+  "keywords": [
+    "react",
+    "devtools",
+    "react-devtools",
+    "react-scan",
+    "performance",
+    "web-vitals",
+    "render-tracker",
+    "console",
+    "hud",
+    "development"
+  ],
+  "author": "Ma'sum",
+  "license": "MIT",
+  "homepage": "https://lib.masumdev.id/react-devtools/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/masumrpg/nodejs-lib.git",
+    "directory": "packages/react-devtools"
+  },
+  "bugs": {
+    "url": "https://github.com/masumrpg/nodejs-lib/issues"
+  },
+  "dependencies": {
+    "react-scan": "^0.5.7"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-dom": ">=18"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "@types/react-dom": "~19.3.0",
+    "tsup": "^8.0.0",
+    "typescript": "^5.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
