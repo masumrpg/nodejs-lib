@@ -22,12 +22,14 @@ Welcome to the **Masum Dev** monorepo. This workspace houses high-performance op
 │   ├── rn-camera-ai-tflite/   # Fast-TFLite GPU adapter (Object Detection, Face Recognition & e-KYC Liveness)
 │   ├── rn-camera-ai-mlkit/    # Google ML Kit v2 adapter (Zero-copy YUV OCR & Structured Entity Extraction)
 │   ├── rn-tajweed-verse/      # Quranic verse Tajweed parser & interactive renderer
-│   └── rn-qr-code/            # High-performance SVG QR code generator with presets & async mode
+│   ├── rn-qr-code/            # High-performance SVG QR code generator with presets & async mode
+│   └── react-devtools/        # Dev-only in-app React DevTools HUD (FPS, Web Vitals, render tracking, console)
 ├── apps/
 │   ├── expo-go/               # Interactive Expo Go mobile playground app (iOS / Android / Web)
 │   ├── expo-native/           # Native Expo Dev Client playground for VisionCamera v5 & Fast-TFLite AI
 │   ├── cli/
 │   │   └── markforge/         # MarkForge publishing engine testing & playground environment
+│   ├── web/                   # Vite + React playground for @masumdev/react-devtools
 │   └── docs/                  # Astro 5 + Starlight documentation portal (https://lib.masumdev.id)
 ├── scripts/                   # Workspace maintenance, publishing & audit scripts
 ├── .agents/                   # Centralized AI agent directives, skills, and configuration
@@ -40,22 +42,27 @@ Welcome to the **Masum Dev** monorepo. This workspace houses high-performance op
 ## 🚀 Quick Start
 
 ### 1. Install Dependencies
+
 ```bash
 bun install
 ```
 
 ### 2. Run Documentation Portal (`apps/docs`)
+
 ```bash
 bun dev:docs
 ```
+
 Open [http://localhost:4321](http://localhost:4321) in your browser.
 
 ### 3. Run Expo Go Playground App (`apps/expo-go`)
+
 ```bash
 bun dev:expo-go
 ```
 
 ### 4. Build All Packages & Web Applications
+
 ```bash
 bun run build
 ```
@@ -67,11 +74,13 @@ bun run build
 This monorepo includes a dynamic package publisher script (`scripts/publish-package.ts`) that automatically builds, optionally bumps versions, and publishes packages to the npm registry.
 
 ### Basic Publish Command
+
 ```bash
 bun run publish <package-name> [patch|minor|major]
 ```
 
 ### Examples
+
 ```bash
 # 1. Publish @masumdev/rn-qr-code with current version
 bun run publish rn-qr-code
@@ -98,17 +107,21 @@ bun run publish --help
 Powered by a **native Rust engine (`napi-rs` + `oxc` + `rayon`)** starting in **`v1.0.0`**, `@masumdev/tscheck` audits all 11 workspaces (308 source files) in **`298 ms`** (`0.52 s` end-to-end, `~89.2 MB` peak RSS) — **63.1x faster end-to-end**, **107.2x faster engine**, and **25.1x lower RAM** than the TypeScript Compiler API, with **zero runtime `typescript` dependency**. Includes an interactive Ink terminal UI and type-safe configuration.
 
 ### Run Codebase Audit (Generates JSON, Markdown & HTML Reports)
+
 ```bash
 bun run audit
 ```
 
 ### Interactive Explorer Mode
+
 ```bash
 bun packages/tscheck/dist/cli.mjs -i
 ```
 
 ### Type-Safe Configuration (`tscheck.config.ts`)
+
 Configure audits with full IDE autocompletion using `defineConfig` and `Editor` Enums:
+
 ```typescript
 import { defineConfig, Editor } from "@masumdev/tscheck";
 
@@ -126,6 +139,7 @@ export default defineConfig({
 This monorepo includes `@masumdev/markforge`, a high-fidelity Markdown and MDX publishing engine with an interactive terminal UI that transforms Markdown into publication-grade **PDF**, **DOCX**, **HTML**, and **TXT** files.
 
 ### Compile Documents
+
 ```bash
 # Compile a markdown document via CLI
 bun run markforge ./docs/document.md
@@ -135,13 +149,21 @@ bun run markforge ./docs/document.md --to pdf,docx,html
 ```
 
 ### Live-Reload Preview Server
+
 ```bash
 bun run markforge ./docs/document.md --serve --port 3000
 ```
 
 ### Type-Safe Configuration (`markforge.config.ts`)
+
 ```typescript
-import { defineConfig, OutputFormat, Theme, Orientation, PaperSizeEnum } from "@masumdev/markforge";
+import {
+  defineConfig,
+  OutputFormat,
+  Theme,
+  Orientation,
+  PaperSizeEnum,
+} from "@masumdev/markforge";
 
 export default defineConfig({
   title: "Enterprise Architecture Specification",
@@ -158,4 +180,3 @@ export default defineConfig({
 ## 📄 Documentation
 
 Visit our official documentation portal at **[https://lib.masumdev.id](https://lib.masumdev.id)** for guides, component API references, and interactive code samples.
-
