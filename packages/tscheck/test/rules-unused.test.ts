@@ -1,106 +1,72 @@
 import { describe, it, expect } from "bun:test";
-import * as ts from "typescript";
-import { checkUnusedDiagnostics } from "../src/core/rules/unused.js";
-import { CommentSuppressionMap } from "../src/core/suppression.js";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import * as os from "node:os";
+import { runAuditEngine } from "../src/core/engine.js";
+
+async function auditUnused(code: string) {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "tscheck-unused-"));
+  try {
+    fs.writeFileSync(
+      path.join(tmpDir, "tsconfig.json"),
+      JSON.stringify({ compilerOptions: { noUnusedLocals: true, noUnusedParameters: true } })
+    );
+    fs.writeFileSync(path.join(tmpDir, "test.ts"), code);
+    return await runAuditEngine({
+      rootDir: tmpDir,
+      rules: { deprecated: false, unused: true, circular: false, noExplicitAny: false },
+    });
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
 
 describe("rules/unused", () => {
-  it(
-    "detects unused variables, parameters, and unused imports",
-    () => {
-      const code = `
-        import { readFile, writeFile } from "node:fs";
-        export function example(unusedParam: string, usedParam: number) {
-          const unusedVar = 42;
-          type UnusedType = number;
-          return usedParam * 2;
-        }
-      `;
+  it("detects unused variables, parameters, and unused imports", async () => {
+    const code = `
+      import { readFile, writeFile } from "node:fs";
+      export function example(unusedParam: string, usedParam: number) {
+        const unusedVar = 42;
+        type UnusedType = number;
+        return usedParam * 2;
+      }
+    `;
 
-      const sourceFile = ts.createSourceFile("test.ts", code, ts.ScriptTarget.Latest, true);
-      const options: ts.CompilerOptions = {
-        noUnusedLocals: true,
-        noUnusedParameters: true,
-      };
-      const host = ts.createCompilerHost(options);
-      const program = ts.createProgram(["test.ts"], options, {
-        ...host,
-        getSourceFile: (f) => (f === "test.ts" ? sourceFile : host.getSourceFile(f, ts.ScriptTarget.Latest)),
-      });
+    const report = await auditUnused(code);
 
-      const { items, suppressedCount } = checkUnusedDiagnostics(program, sourceFile, "test-pkg");
+    expect(report.summary.suppressedCount).toBe(0);
+    expect(report.unusedItems.length).toBeGreaterThanOrEqual(3);
 
-      expect(suppressedCount).toBe(0);
-      expect(items.length).toBeGreaterThanOrEqual(3);
+    const names = report.unusedItems.map((i) => i.name);
+    expect(names).toContain("unusedParam");
+    expect(names).toContain("unusedVar");
+  });
 
-      const names = items.map((i) => i.name);
-      expect(names).toContain("unusedParam");
-      expect(names).toContain("unusedVar");
-    },
-    20000
-  );
+  it("handles suppressed unused diagnostics", async () => {
+    const code = `
+      export function example(
+        // tscheck-ignore-next-line unused
+        unusedParam: string,
+        usedParam: number
+      ) {
+        return usedParam * 2;
+      }
+    `;
 
-  it(
-    "handles suppressed unused diagnostics",
-    () => {
-      const code = `
-        export function example(
-          // tscheck-ignore-next-line unused
-          unusedParam: string,
-          usedParam: number
-        ) {
-          return usedParam * 2;
-        }
-      `;
+    const report = await auditUnused(code);
+    expect(report.summary.suppressedCount).toBe(1);
+    expect(report.unusedItems.length).toBe(0);
+  });
 
-      const sourceFile = ts.createSourceFile("test.ts", code, ts.ScriptTarget.Latest, true);
-      const options: ts.CompilerOptions = {
-        noUnusedLocals: true,
-        noUnusedParameters: true,
-      };
-      const host = ts.createCompilerHost(options);
-      const program = ts.createProgram(["test.ts"], options, {
-        ...host,
-        getSourceFile: (f) => (f === "test.ts" ? sourceFile : host.getSourceFile(f, ts.ScriptTarget.Latest)),
-      });
+  it("ignores variables and parameters prefixed with underscore", async () => {
+    const code = `
+      export function example(_unusedParam: string, usedParam: number) {
+        const _unusedVar = 100;
+        return usedParam;
+      }
+    `;
 
-      const suppression = new CommentSuppressionMap(sourceFile);
-      const { items, suppressedCount } = checkUnusedDiagnostics(
-        program,
-        sourceFile,
-        "test-pkg",
-        suppression
-      );
-
-      expect(suppressedCount).toBe(1);
-      expect(items.length).toBe(0);
-    },
-    20000
-  );
-
-  it(
-    "ignores variables and parameters prefixed with underscore",
-    () => {
-      const code = `
-        export function example(_unusedParam: string, usedParam: number) {
-          const _unusedVar = 100;
-          return usedParam;
-        }
-      `;
-
-      const sourceFile = ts.createSourceFile("test.ts", code, ts.ScriptTarget.Latest, true);
-      const options: ts.CompilerOptions = {
-        noUnusedLocals: true,
-        noUnusedParameters: true,
-      };
-      const host = ts.createCompilerHost(options);
-      const program = ts.createProgram(["test.ts"], options, {
-        ...host,
-        getSourceFile: (f) => (f === "test.ts" ? sourceFile : host.getSourceFile(f, ts.ScriptTarget.Latest)),
-      });
-
-      const { items } = checkUnusedDiagnostics(program, sourceFile, "test-pkg");
-      expect(items.length).toBe(0);
-    },
-    20000
-  );
+    const report = await auditUnused(code);
+    expect(report.unusedItems.length).toBe(0);
+  });
 });

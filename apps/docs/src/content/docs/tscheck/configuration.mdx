@@ -48,6 +48,11 @@ export default defineConfig({
 ```
 
 <Aside type="tip">
+**Rust Engine & `tsconfig.json` Support**:
+The native Rust (`oxc` + `napi-rs`) engine parses JSONC `tsconfig.json` files (including comments, trailing commas, `extends`, `files`, `include`, and `exclude`) without invoking `tsc`, and runs identically on Node.js and Bun.
+</Aside>
+
+<Aside type="tip">
 **Symmetrical & Normalized Options**:
 Properties like `editor`, `serve`, `open`, `port`, and `ai` can be declared cleanly at the root level of your configuration or nested within `reporters: { ... }`. MarkForge and TSCheck resolve and normalize them identically.
 </Aside>
@@ -119,7 +124,7 @@ const b: any = 2;
 
 ### `serve`
 - **Type**: `boolean`
-- **Default**: `true` (starts local HTTP report server after audit)
+- **Default**: `false` (only launches when `-s` / `--serve [port]`, `-p` / `--port <number>`, or `-O` / `--open` is passed)
 
 ### `open`
 - **Type**: `boolean`

@@ -4,12 +4,28 @@
 [![npm downloads](https://img.shields.io/npm/dt/@masumdev/tscheck.svg?style=flat-square&color=3da441)](https://www.npmjs.com/package/@masumdev/tscheck)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3da441.svg?style=flat-square)](https://opensource.org/licenses/MIT)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Strict_Zero_Any-3178c6.svg?style=flat-square)](https://www.typescriptlang.org/)
+[![Engine: Rust](https://img.shields.io/badge/Engine-Rust_(oxc_+_napi--rs)-dea584.svg?style=flat-square&logo=rust&logoColor=white)](https://oxc.rs/)
+[![Runtime TS](https://img.shields.io/badge/Runtime_TypeScript-None-10b981.svg?style=flat-square)](https://www.npmjs.com/package/@masumdev/tscheck)
 [![Built with Bun](https://img.shields.io/badge/Built_with-Bun-fbf0df.svg?style=flat-square)](https://bun.sh)
 [![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/masumrpg/badge.svg)](https://hub.xerj.org/contributors/masumrpg)
 
-> **Modern, high-performance TypeScript AST code audit CLI & engine for Turborepos and Monorepos.**
+> **Blazing-fast TypeScript AST code audit CLI & engine, powered by Rust (`napi-rs` + `oxc`).**
 
-Audits codebases for **deprecated API usages**, **unused variables/parameters/imports**, **explicit `any` types**, and **circular dependencies** with **100% AST precision** and zero `any` tolerance.
+Audits single projects and monorepos for **deprecated API usages**, **unused variables/parameters/imports**, **explicit `any` types**, and **circular dependencies** — **63x faster end-to-end**, **107x faster engine analysis**, and **25x lower peak RAM** than the TypeScript Compiler API, with **zero runtime `typescript` dependency**.
+
+---
+
+## Powered by Rust (`napi-rs` + `oxc`) — v1.0.0
+
+Starting with **`v1.0.0`**, the entire AST analysis engine runs in **native Rust** (`oxc_parser`, `oxc_semantic`, `oxc_resolver`, `ignore`/`globset`, and `rayon`), keeping the CLI, `tscheck.config.ts` loader, Ink terminal UI, reporters, HTTP server, and `--fix` orchestrator in TypeScript.
+
+| Metric (308 files / 11 workspaces) | v0.3.0 (TypeScript API) | v1.0.0 (Rust `oxc` + `napi-rs`) | Improvement |
+| :--- | :--- | :--- | :--- |
+| Internal audit duration (`durationMs`) | `31,936 ms` | `298 ms` | **107.2x faster** |
+| End-to-end wall clock time | `32.80 s` | `0.52 s` | **63.1x faster** |
+| User CPU time | `65.27 s` | `0.92 s` | **70.9x less** |
+| Peak RSS memory | `~2.24 GB` (`2,292,028 KB`) | `~89.2 MB` (`91,320 KB`) | **25.1x lower** |
+| Runtime `typescript` dependency | Required | **None** | Removed |
 
 ---
 
@@ -33,7 +49,23 @@ Audits codebases for **deprecated API usages**, **unused variables/parameters/im
 - **GitHub Actions CI Annotations**: Output native workflow commands with `--format github`.
 - **Interactive Terminal UI**: Built with [Ink](https://github.com/vadimdemedes/ink) (React for CLI) with real-time workspace scanning and search.
 - **Zero Emoji Policy**: Clean, minimalist terminal interface using box-drawing borders and status badges.
-- **100% Test Coverage**: Fully verified across 64 comprehensive unit, UI, AST rule, and CLI E2E tests.
+- **Native Rust Engine (`napi-rs` + `oxc`)**: Replaces the TypeScript Compiler API with a parallel Rust AST & semantic engine (`rayon` + `oxc_parser` + `oxc_semantic` + `oxc_resolver`), eliminating watch-mode OOMs and cutting full-audit runtime by over 60x with zero runtime `typescript` dependency.
+- **Prebuilt Native Binaries (5 Targets)**: Ships as a single `@masumdev/tscheck` package bundling stripped LTO `.node` binaries for `linux-x64-gnu`, `linux-arm64-gnu`, `darwin-arm64`, `darwin-x64`, and `win32-x64-msvc` (with `TSCHECK_NATIVE_PATH` override support for custom builds).
+- **Test Coverage**: Verified across 66 TypeScript unit, UI, AST rule, parity, and CLI E2E tests plus 8 Rust unit tests.
+
+---
+
+## Supported Platforms
+
+| OS / Architecture | Target Triple | Bundled Folder |
+| :--- | :--- | :--- |
+| Linux x64 (glibc) | `x86_64-unknown-linux-gnu` | `dist/native/linux-x64-gnu/` |
+| Linux ARM64 (glibc) | `aarch64-unknown-linux-gnu` | `dist/native/linux-arm64-gnu/` |
+| macOS Apple Silicon | `aarch64-apple-darwin` | `dist/native/darwin-arm64/` |
+| macOS Intel | `x86_64-apple-darwin` | `dist/native/darwin-x64/` |
+| Windows x64 (MSVC) | `x86_64-pc-windows-msvc` | `dist/native/win32-x64-msvc/` |
+
+To build the native addon locally from source on a supported host (requires Rust/`cargo`), run `bun run --cwd packages/tscheck build:native`.
 
 ---
 

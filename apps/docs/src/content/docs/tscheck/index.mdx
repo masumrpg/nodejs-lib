@@ -3,67 +3,86 @@ title: TSCheck
 sidebar:
   label: Overview
   order: 1
-description: Modern, high-performance TypeScript AST code audit CLI and engine with Ink React terminal UI, type-safe configuration, and 100% test coverage.
+description: Rust-powered (oxc + napi-rs) TypeScript AST code audit CLI and engine with zero runtime TypeScript dependency, Ink React terminal UI, and type-safe configuration.
 ---
 
-import { LinkCard, CardGrid, Card } from '@astrojs/starlight/components';
+import { Aside, LinkCard, CardGrid, Card } from '@astrojs/starlight/components';
 
-`@masumdev/tscheck` is a high-performance TypeScript AST auditing CLI tool and engine. It inspects single projects or monorepos for deprecated API usages, unused variables/imports, explicit `any` types, and circular dependencies, rendering a terminal interface powered by **Ink (React in Terminal)** with zero emojis and 100% test coverage.
+`@masumdev/tscheck` is a **Rust-powered (`oxc` + `napi-rs`)** TypeScript AST auditing CLI tool and engine. Starting in **`v1.0.0`**, it runs parsing, semantic unused analysis, deprecation indexing, and circular graph tracing natively in Rust via `rayon` — delivering **63x faster end-to-end audits**, **107x faster engine runtime**, and **25x lower peak memory** with **zero runtime `typescript` dependency** — while rendering a clean zero-emoji terminal UI powered by **Ink (React in Terminal)**.
 
 ## Package & CI Stats
 
 <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', margin: '16px 0' }}>
   <a href="https://www.npmjs.com/package/@masumdev/tscheck">
-    <img src="https://img.shields.io/npm/dt/%40masumdev%2Ftscheck?style=for-the-badge&logo=npm&color=06B6D4&label=Downloads" alt="total downloads" />
-  </a>
-  <a href="https://www.npmjs.com/package/@masumdev/tscheck">
     <img src="https://img.shields.io/npm/v/%40masumdev%2Ftscheck?style=for-the-badge&logo=npm&color=06B6D4&label=Version" alt="npm version" />
   </a>
-  <a href="https://github.com/masumrpg/nodejs-lib/actions/workflows/ci.yml">
-    <img src="https://img.shields.io/badge/Coverage-100%25-10B981?style=for-the-badge&logo=bun&logoColor=white&label=Coverage" alt="test coverage" />
+  <a href="https://www.npmjs.com/package/@masumdev/tscheck">
+    <img src="https://img.shields.io/npm/dt/%40masumdev%2Ftscheck?style=for-the-badge&logo=npm&color=06B6D4&label=Downloads" alt="total downloads" />
+  </a>
+  <a href="https://oxc.rs/">
+    <img src="https://img.shields.io/badge/Engine-Rust_(oxc_+_napi--rs)-DEA584?style=for-the-badge&logo=rust&logoColor=white&label=Engine" alt="rust oxc engine" />
   </a>
   <a href="https://github.com/masumrpg/nodejs-lib/actions/workflows/ci.yml">
-    <img src="https://img.shields.io/badge/Tests-64%20Passed-10B981?style=for-the-badge&logo=bun&logoColor=white&label=Tests" alt="tests passing" />
+    <img src="https://img.shields.io/badge/Runtime_TS-None-10B981?style=for-the-badge&logo=typescript&logoColor=white&label=Runtime_TS" alt="zero runtime typescript" />
   </a>
   <a href="https://github.com/masumrpg/nodejs-lib/actions/workflows/ci.yml">
-    <img src="https://img.shields.io/badge/CI-Passing-10B981?style=for-the-badge&logo=githubactions&logoColor=white&label=CI" alt="ci status" />
+    <img src="https://img.shields.io/badge/Tests-66%20TS%20%2B%208%20Rust-10B981?style=for-the-badge&logo=bun&logoColor=white&label=Tests" alt="tests passing" />
   </a>
   <a href="https://github.com/masumrpg/nodejs-lib/blob/main/LICENSE">
     <img src="https://img.shields.io/npm/l/%40masumdev%2Ftscheck?style=for-the-badge&color=F59E0B&label=License" alt="license" />
   </a>
 </div>
 
+<Aside type="tip" title="Powered by Rust (v1.0.0)">
+`tscheck` replaced the single-threaded TypeScript Compiler API (`ts.createProgram` / `getTypeChecker`) with a parallel Rust native addon built on `oxc_parser`, `oxc_semantic`, `oxc_resolver`, and `rayon`. Prebuilt stripped LTO `.node` binaries ship inside `@masumdev/tscheck` for Linux, macOS, and Windows (5 targets).
+</Aside>
+
+## Performance Benchmark (v1.0.0 Rust vs v0.3.0 TS API)
+
+Measured on this monorepo (`11` workspaces, `308` source files, `tscheck --json`, identical `0 D / 0 U / 0 A / 0 C` result):
+
+| Metric | v0.3.0 (TypeScript API) | v1.0.0 (Rust `oxc` + `napi-rs`) | Improvement |
+| :--- | :--- | :--- | :--- |
+| Internal audit duration (`durationMs`) | `31,936 ms` | `298 ms` | **107.2x faster** |
+| End-to-end wall clock time | `32.80 s` | `0.52 s` | **63.1x faster** |
+| User CPU time | `65.27 s` | `0.92 s` | **70.9x less** |
+| Peak RSS memory | `~2.24 GB` (`2,292,028 KB`) | `~89.2 MB` (`91,320 KB`) | **25.1x lower** |
+| Runtime `typescript` dependency | Required | **None** | Removed |
+
 ---
 
 ## Core Capabilities
 
 <CardGrid>
-  <Card title="AST Deprecation Analysis" icon="warning">
-    Detects usages of functions, methods, classes, properties, and types tagged with JSDoc `@deprecated`, displaying the deprecation reason and exact call sites.
+  <Card title="Native Rust Engine (oxc + napi-rs)" icon="rocket">
+    Parallel multi-core AST parsing and semantic analysis in Rust with `rayon`, streaming live progress to Ink via `ThreadsafeFunction` and zero runtime `typescript` dependency.
   </Card>
-  <Card title="Unused Diagnostic Scanner" icon="close">
-    Analyzes TypeScript compiler diagnostics to catch unused variables, imports, parameters, and destructured items across all packages.
+  <Card title="AST Deprecation Analysis" icon="warning">
+    Detects usages of functions, methods, classes, properties, and types tagged with JSDoc `@deprecated` across local code, re-exports, and cached `.d.ts` declarations.
+  </Card>
+  <Card title="Unused Semantic Scanner" icon="close">
+    Powered by `oxc_semantic` to catch unused variables, imports, parameters, and destructured items without spinning up `tsc`.
   </Card>
   <Card title="Strict Any-Type Policy" icon="seti:typescript">
     Flags explicit `any` type annotations, assertions (`as any`), and generic type arguments to uphold strict type safety standards.
   </Card>
   <Card title="Circular Dependency Inspector" icon="random">
-    Traces module dependency graphs to catch and resolve cross-file circular dependency cycles.
+    Uses `oxc_resolver` and canonical DFS cycle detection to catch cross-file circular imports and re-exports with order-independent suppression.
   </Card>
   <Card title="Git Staged & Diff Filtering" icon="git">
-    Execute sub-second pre-commit scans with `--staged` or CI PR audits with `--since <branch>`.
+    Execute instant pre-commit scans with `--staged` or CI PR audits with `--since <branch>`.
   </Card>
   <Card title="Auto-Fixer Engine" icon="pencil">
     Safely auto-prefixes unused parameters and variables with `_` via `--fix` without breaking runtime code.
   </Card>
   <Card title="Interactive Ink React UI" icon="laptop">
-    Renders real-time scan progress with animated spinners, progress bars, and ASCII summary tables using React & Ink with a strict zero-emoji aesthetic.
+    Renders real-time scan progress, progress bars, and ASCII summary tables using React & Ink with a strict zero-emoji aesthetic.
   </Card>
   <Card title="Rich Interactive HTML Reports" icon="document">
-    Generates single-file self-contained HTML audit reports with live filtering, dark/light mode toggle, and clickable deprecation links.
+    Generates single-file self-contained HTML audit reports with live filtering, dark/light mode toggle, IDE deep links, and AI prompt export.
   </Card>
-  <Card title="100% Green Code Coverage" icon="approve-check">
-    Guaranteed reliability with 64 unit and end-to-end integration tests spanning AST rules, terminal rendering, configuration parsing, and CLI subprocess execution.
+  <Card title="Cross-Platform Binaries & Tests" icon="approve-check">
+    Ships prebuilt `.node` addons for 5 OS/arch targets, verified by 66 TypeScript unit/UI/parity/E2E tests and 8 Rust unit tests.
   </Card>
 </CardGrid>
 
@@ -75,7 +94,7 @@ import { LinkCard, CardGrid, Card } from '@astrojs/starlight/components';
   <LinkCard
     title="Installation"
     href="/tscheck/installation/"
-    description="Install @masumdev/tscheck globally or as a project devDependency."
+    description="Install @masumdev/tscheck with bundled Rust binaries for Linux, macOS, and Windows."
   />
   <LinkCard
     title="Usage Guide"
@@ -90,6 +109,6 @@ import { LinkCard, CardGrid, Card } from '@astrojs/starlight/components';
   <LinkCard
     title="Changelog"
     href="/tscheck/changelog/"
-    description="Release history, new features, and test suite updates."
+    description="Release history including the v1.0.0 Rust engine rewrite and benchmarks."
   />
 </CardGrid>

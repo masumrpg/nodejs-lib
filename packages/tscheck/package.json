@@ -1,6 +1,6 @@
 {
   "name": "@masumdev/tscheck",
-  "version": "0.3.0",
+  "version": "1.0.0",
   "description": "Modern, high-performance TypeScript AST code audit CLI and engine with beautiful Ink terminal UI and type-safe config.",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
@@ -24,7 +24,8 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsup",
+    "build": "node scripts/build.mjs",
+    "build:native": "napi build --manifest-path native/Cargo.toml --platform --release --output-dir dist/native",
     "dev": "tsup --watch",
     "clean": "rm -rf dist",
     "test": "bun test",
@@ -59,13 +60,14 @@
     "ink-table": "^3.1.0",
     "ink-text-input": "^6.0.0",
     "picocolors": "^1.1.1",
-    "react": "^19.0.0",
-    "typescript": "^5.7.3"
+    "react": "^19.0.0"
   },
   "devDependencies": {
+    "@napi-rs/cli": "^3.13.0",
     "@types/react": "^19.0.0",
     "ink-testing-library": "^4.0.0",
-    "tsup": "^8.3.6"
+    "tsup": "^8.3.6",
+    "typescript": "^5.7.3"
   },
   "publishConfig": {
     "access": "public"

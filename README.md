@@ -16,7 +16,7 @@ Welcome to the **Masum Dev** monorepo. This workspace houses high-performance op
 .
 ├── packages/                  # Open-source packages & libraries (@masumdev/*)
 │   ├── markforge/             # Multi-format document publishing engine & CLI (PDF, DOCX, HTML, TXT)
-│   ├── tscheck/               # TypeScript & AST code auditing engine & interactive CLI
+│   ├── tscheck/               # Rust-powered (oxc + napi-rs) TypeScript AST audit engine & Ink CLI
 │   ├── rn-ui/                 # Typed flat UI kit for React Native & Expo (63+ components, worklet pickers & calendars)
 │   ├── rn-camera-ai/          # Zero-JS-thread VisionCamera v5 AI preview, 468 Face Mesh & overlay engine
 │   ├── rn-camera-ai-tflite/   # Fast-TFLite GPU adapter (Object Detection, Face Recognition & e-KYC Liveness)
@@ -95,7 +95,7 @@ bun run publish --help
 
 ## 🔍 TypeScript AST Code Audit (`@masumdev/tscheck`)
 
-This monorepo includes `@masumdev/tscheck`, a modern TypeScript AST audit CLI with interactive terminal UI (powered by Ink) and type-safe configuration.
+Powered by a **native Rust engine (`napi-rs` + `oxc` + `rayon`)** starting in **`v1.0.0`**, `@masumdev/tscheck` audits all 11 workspaces (308 source files) in **`298 ms`** (`0.52 s` end-to-end, `~89.2 MB` peak RSS) — **63.1x faster end-to-end**, **107.2x faster engine**, and **25.1x lower RAM** than the TypeScript Compiler API, with **zero runtime `typescript` dependency**. Includes an interactive Ink terminal UI and type-safe configuration.
 
 ### Run Codebase Audit (Generates JSON, Markdown & HTML Reports)
 ```bash

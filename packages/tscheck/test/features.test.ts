@@ -1,5 +1,4 @@
 import { describe, it, expect } from "bun:test";
-import * as ts from "typescript";
 import { CommentSuppressionMap } from "../src/core/suppression.js";
 import { applyAutoFixes } from "../src/core/fixer.js";
 import { emitGitHubAnnotations } from "../src/core/reporter.js";
@@ -15,8 +14,7 @@ describe("CommentSuppressionMap", () => {
 const a: any = 1;
 const b: any = 2;
 `;
-    const sf = ts.createSourceFile("test.ts", code, ts.ScriptTarget.Latest, true);
-    const map = new CommentSuppressionMap(sf);
+    const map = new CommentSuppressionMap(code);
 
     expect(map.isSuppressed(3, "noExplicitAny")).toBe(true);
     expect(map.isSuppressed(4, "noExplicitAny")).toBe(false);
@@ -27,8 +25,7 @@ const b: any = 2;
 // tscheck-ignore-next-line any, deprecated
 const a: any = legacyFn();
 `;
-    const sf = ts.createSourceFile("test.ts", code, ts.ScriptTarget.Latest, true);
-    const map = new CommentSuppressionMap(sf);
+    const map = new CommentSuppressionMap(code);
 
     expect(map.isSuppressed(3, "noExplicitAny")).toBe(true);
     expect(map.isSuppressed(3, "deprecated")).toBe(true);
@@ -43,8 +40,7 @@ const b: any = 2;
 /* tscheck-enable */
 const c: any = 3;
 `;
-    const sf = ts.createSourceFile("test.ts", code, ts.ScriptTarget.Latest, true);
-    const map = new CommentSuppressionMap(sf);
+    const map = new CommentSuppressionMap(code);
 
     expect(map.isSuppressed(3, "noExplicitAny")).toBe(true);
     expect(map.isSuppressed(4, "noExplicitAny")).toBe(true);

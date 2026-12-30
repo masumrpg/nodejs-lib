@@ -1,12 +1,28 @@
 import { describe, it, expect } from "bun:test";
-import * as ts from "typescript";
-import { checkNodeDeprecation, getJSDocDeprecatedTag } from "../src/core/rules/deprecated.js";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as os from "node:os";
+import { runAuditEngine } from "../src/core/engine.js";
+import { resolveDeclarationOrigin, inferSuggestedFix } from "../src/core/deprecatedHelpers.js";
+
+async function auditDeprecated(files: Record<string, string>) {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "tscheck-dep-"));
+  try {
+    fs.writeFileSync(path.join(tmpDir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true } }));
+    for (const [name, content] of Object.entries(files)) {
+      fs.writeFileSync(path.join(tmpDir, name), content);
+    }
+    return await runAuditEngine({
+      rootDir: tmpDir,
+      rules: { deprecated: true, unused: false, circular: false, noExplicitAny: false },
+    });
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
 
 describe("rules/deprecated", () => {
-  it("detects JSDoc @deprecated tag on functions, classes, methods, properties, and types", () => {
+  it("detects JSDoc @deprecated tag on functions, classes, methods, properties, and types", async () => {
     const code = `
       /** @deprecated Use NewClass instead */
       class OldClass {
@@ -35,91 +51,40 @@ describe("rules/deprecated", () => {
       }
     `;
 
-    const sourceFile = ts.createSourceFile("test.ts", code, ts.ScriptTarget.Latest, true);
-    const host = ts.createCompilerHost({});
-    const program = ts.createProgram(["test.ts"], {}, {
-      ...host,
-      getSourceFile: (f) => (f === "test.ts" ? sourceFile : host.getSourceFile(f, ts.ScriptTarget.Latest)),
-    });
-    const checker = program.getTypeChecker();
-
-    const deprecatedSymbols: string[] = [];
-
-    function visit(node: ts.Node) {
-      const result = checkNodeDeprecation(node, checker);
-      if (result.deprecated) {
-        deprecatedSymbols.push(node.getText(sourceFile));
-      }
-      ts.forEachChild(node, visit);
-    }
-
-    visit(sourceFile);
+    const report = await auditDeprecated({ "test.ts": code });
+    const deprecatedSymbols = report.deprecatedUsages.map((d) => d.symbol);
     expect(deprecatedSymbols.length).toBeGreaterThanOrEqual(4);
     expect(deprecatedSymbols).toContain("OldClass");
-    expect(deprecatedSymbols).toContain("oldMethod");
-    expect(deprecatedSymbols).toContain("oldProp");
+    expect(deprecatedSymbols.some((s) => s.includes("oldMethod"))).toBe(true);
+    expect(deprecatedSymbols.some((s) => s.includes("oldProp"))).toBe(true);
   });
 
-  it("detects deprecated imports through aliases and multi-token comments", () => {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "tscheck-dep-alias-"));
-    const fileA = path.join(tmpDir, "a.ts");
-    const fileB = path.join(tmpDir, "b.ts");
-
-    fs.writeFileSync(fileA, "/** @deprecated Legacy API */\nexport function legacyFn() {}\nexport function activeFn() {}\n");
-    fs.writeFileSync(fileB, 'import { legacyFn as myAliasedFn, activeFn as myActiveFn } from "./a.js";\nmyAliasedFn();\nmyActiveFn();\n');
-
-    const host = ts.createCompilerHost({});
-    const program = ts.createProgram([fileA, fileB], { moduleResolution: ts.ModuleResolutionKind.Node10 }, host);
-    const checker = program.getTypeChecker();
-    const sfB = program.getSourceFile(fileB)!;
-
-    let found = false;
-    let reason = "";
-
-    function visit(node: ts.Node) {
-      const result = checkNodeDeprecation(node, checker);
-      if (result.deprecated) {
-        found = true;
-        reason = result.reason;
-      }
-      ts.forEachChild(node, visit);
-    }
-
-    visit(sfB);
-    expect(found).toBe(true);
-    expect(reason).toContain("Legacy API");
-
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-  });
-
-  it("handles getJSDocDeprecatedTag directly for empty declarations and non-deprecated symbols", () => {
-    const code = "const normalVar = 1;\nexport { normalVar as aliasedNormal };";
-    const sourceFile = ts.createSourceFile("test.ts", code, ts.ScriptTarget.Latest, true);
-    const host = ts.createCompilerHost({});
-    const program = ts.createProgram(["test.ts"], {}, {
-      ...host,
-      getSourceFile: (f) => (f === "test.ts" ? sourceFile : host.getSourceFile(f, ts.ScriptTarget.Latest)),
+  it("detects deprecated imports through aliases and multi-token comments", async () => {
+    const report = await auditDeprecated({
+      "a.ts": "/** @deprecated Legacy API */\nexport function legacyFn() {}\nexport function activeFn() {}\n",
+      "b.ts": 'import { legacyFn as myAliasedFn, activeFn as myActiveFn } from "./a.js";\nmyAliasedFn();\nmyActiveFn();\n',
     });
-    const checker = program.getTypeChecker();
-    const symbol = checker.getSymbolAtLocation((sourceFile.statements[0] as ts.VariableStatement).declarationList.declarations[0].name)!;
 
-    const result = getJSDocDeprecatedTag(symbol, checker);
-    expect(result.deprecated).toBe(false);
+    expect(report.deprecatedUsages.length).toBe(1);
+    expect(report.deprecatedUsages[0].reason).toContain("Legacy API");
+  });
 
-    const exportSpec = (sourceFile.statements[1] as ts.ExportDeclaration).exportClause as ts.NamedExports;
-    const aliasedSymbol = checker.getSymbolAtLocation(exportSpec.elements[0].name)!;
-    const aliasedResult = getJSDocDeprecatedTag(aliasedSymbol, checker);
-    expect(aliasedResult.deprecated).toBe(false);
+  it("does not flag non-deprecated symbols or aliased re-exports", async () => {
+    const report = await auditDeprecated({
+      "test.ts": "const normalVar = 1;\nexport { normalVar as aliasedNormal };\nconsole.log(normalVar);\n",
+    });
+    expect(report.deprecatedUsages.length).toBe(0);
   });
 
   it("resolves origin and infers suggested fixes for deprecated symbols", () => {
-    const { resolveDeclarationOrigin, inferSuggestedFix } = require("../src/core/rules/deprecated.js");
-
     expect(inferSuggestedFix("substr", "A legacy feature")).toBe("Use .slice(start, end) or .substring(start, end)");
     expect(inferSuggestedFix("customFn", "Use newCustomFn instead")).toBe("Use newCustomFn instead");
     expect(inferSuggestedFix("componentWillMount", "legacy")).toBe("Use componentDidMount() or React.useEffect()");
     expect(inferSuggestedFix("unknown", "deprecated")).toBe("");
 
     expect(resolveDeclarationOrigin(undefined)).toBe("Local Workspace");
+    expect(resolveDeclarationOrigin("/app/node_modules/@types/node/fs.d.ts")).toBe("@types/node");
+    expect(resolveDeclarationOrigin("/app/node_modules/lodash/index.d.ts")).toBe("lodash");
+    expect(resolveDeclarationOrigin("/app/src/index.ts")).toBe("Local Code");
   });
 });

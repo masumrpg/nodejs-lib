@@ -8,7 +8,9 @@ description: Complete guide for using tscheck via the CLI, interactive search ex
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-`@masumdev/tscheck` can be used via the command-line interface (CLI) or imported as a library in your scripts.
+`@masumdev/tscheck` can be used via the command-line interface (CLI) or imported as a library in your scripts. All AST parsing, unused semantic analysis, deprecation resolution, and circular dependency checks execute in the **native Rust (`oxc` + `napi-rs`) engine** — no runtime `typescript` dependency required.
+
+Set `TSCHECK_NATIVE_PATH=/path/to/tscheck.node` if you need to override the bundled platform binary.
 
 ---
 

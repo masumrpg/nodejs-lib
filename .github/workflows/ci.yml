@@ -7,8 +7,98 @@ on:
     branches: [main]
 
 jobs:
+  build-native:
+    name: Build Rust (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            folder: linux-x64-gnu
+            cross: false
+          - os: ubuntu-latest
+            target: aarch64-unknown-linux-gnu
+            folder: linux-arm64-gnu
+            cross: true
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            folder: darwin-arm64
+            cross: false
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            folder: darwin-x64
+            cross: true
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            folder: win32-x64-msvc
+            cross: false
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packages/tscheck/native -> target
+
+      - name: Install Linux ARM64 cross-linker
+        if: matrix.target == 'aarch64-unknown-linux-gnu'
+        run: sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build native tscheck addon
+        working-directory: packages/tscheck
+        env:
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+        run: bunx napi build --manifest-path native/Cargo.toml --platform --release --target ${{ matrix.target }} --output-dir dist/native/${{ matrix.folder }}
+
+      - name: Normalize native binary filename
+        shell: bash
+        run: |
+          dir="packages/tscheck/dist/native/${{ matrix.folder }}"
+          expected="$dir/tscheck.${{ matrix.folder }}.node"
+          for f in "$dir"/*.node; do
+            if [ "$f" != "$expected" ]; then
+              mv "$f" "$expected"
+            fi
+          done
+          ls -lh "$expected"
+
+      - name: Smoke test native runner
+        if: matrix.cross == false
+        shell: bash
+        env:
+          TSCHECK_SKIP_NATIVE_BUILD: "1"
+        run: |
+          bun run --cwd packages/tscheck build
+          bun test --cwd packages/tscheck
+          bun packages/tscheck/dist/cli.mjs --json > /dev/null
+
+      - name: Upload native binary artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tscheck-native-${{ matrix.folder }}
+          path: packages/tscheck/dist/native/${{ matrix.folder }}/*.node
+          if-no-files-found: error
+
   test-and-audit:
     name: Test & Audit
+    needs: [build-native]
     runs-on: ubuntu-latest
 
     steps:
@@ -20,10 +110,18 @@ jobs:
         with:
           bun-version: latest
 
+      - name: Download Linux x64 native binary
+        uses: actions/download-artifact@v4
+        with:
+          name: tscheck-native-linux-x64-gnu
+          path: packages/tscheck/dist/native/linux-x64-gnu
+
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
       - name: Build Monorepo Packages
+        env:
+          TSCHECK_SKIP_NATIVE_BUILD: "1"
         run: bun run build
 
       - name: Run TsCheck Package Test Suite & Coverage
@@ -34,7 +132,7 @@ jobs:
 
   publish-packages:
     name: Auto Publish to NPM
-    needs: [test-and-audit]
+    needs: [build-native, test-and-audit]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -58,12 +156,32 @@ jobs:
           node-version: 20
           registry-url: 'https://registry.npmjs.org'
 
+      - name: Download all native tscheck binaries
+        uses: actions/download-artifact@v4
+        with:
+          pattern: tscheck-native-*
+          path: native-artifacts
+          merge-multiple: false
+
+      - name: Flatten native artifact folder layout
+        shell: bash
+        run: |
+          mkdir -p collected-native
+          for dir in native-artifacts/tscheck-native-*; do
+            folder="${dir##*/tscheck-native-}"
+            mkdir -p "collected-native/$folder"
+            cp "$dir"/*.node "collected-native/$folder/"
+          done
+          find collected-native -type f -name '*.node' -exec ls -lh {} +
+
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
       - name: Publish Bumped Packages & Create Releases
         run: bun run publish:changed
         env:
+          TSCHECK_SKIP_NATIVE_BUILD: "1"
+          TSCHECK_NATIVE_DIR: ${{ github.workspace }}/collected-native
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

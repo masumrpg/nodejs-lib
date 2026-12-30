@@ -1,5 +1,4 @@
 import { describe, it, expect } from "bun:test";
-import * as ts from "typescript";
 import { CommentSuppressionMap } from "../src/core/suppression.js";
 
 describe("CommentSuppressionMap", () => {
@@ -9,8 +8,7 @@ describe("CommentSuppressionMap", () => {
       const x: any = 1;
       const y: any = 2;
     `;
-    const sf = ts.createSourceFile("test.ts", code, ts.ScriptTarget.Latest, true);
-    const map = new CommentSuppressionMap(sf);
+    const map = new CommentSuppressionMap(code);
 
     expect(map.isSuppressed(3, "noExplicitAny")).toBe(true);
     expect(map.isSuppressed(4, "noExplicitAny")).toBe(false);
@@ -21,8 +19,7 @@ describe("CommentSuppressionMap", () => {
       // tscheck-disable-next-line any, deprecated, unused
       const x: any = oldApi();
     `;
-    const sf = ts.createSourceFile("test.ts", code, ts.ScriptTarget.Latest, true);
-    const map = new CommentSuppressionMap(sf);
+    const map = new CommentSuppressionMap(code);
 
     expect(map.isSuppressed(3, "noExplicitAny")).toBe(true);
     expect(map.isSuppressed(3, "deprecated")).toBe(true);
@@ -35,8 +32,7 @@ describe("CommentSuppressionMap", () => {
       const x: any = 1; // tscheck-ignore any
       const y: any = 2;
     `;
-    const sf = ts.createSourceFile("test.ts", code, ts.ScriptTarget.Latest, true);
-    const map = new CommentSuppressionMap(sf);
+    const map = new CommentSuppressionMap(code);
 
     expect(map.isSuppressed(2, "noExplicitAny")).toBe(true);
     expect(map.isSuppressed(3, "noExplicitAny")).toBe(false);
@@ -50,8 +46,7 @@ describe("CommentSuppressionMap", () => {
       /* tscheck-enable */
       const z: any = 3;
     `;
-    const sf = ts.createSourceFile("test.ts", code, ts.ScriptTarget.Latest, true);
-    const map = new CommentSuppressionMap(sf);
+    const map = new CommentSuppressionMap(code);
 
     expect(map.isSuppressed(3, "noExplicitAny")).toBe(true);
     expect(map.isSuppressed(4, "noExplicitAny")).toBe(true);
@@ -64,8 +59,7 @@ describe("CommentSuppressionMap", () => {
       const x: any = 1;
       const y: any = 2;
     `;
-    const sf = ts.createSourceFile("test.ts", code, ts.ScriptTarget.Latest, true);
-    const map = new CommentSuppressionMap(sf);
+    const map = new CommentSuppressionMap(code);
 
     expect(map.isSuppressed(3, "noExplicitAny")).toBe(true);
     expect(map.isSuppressed(4, "deprecated")).toBe(true);
