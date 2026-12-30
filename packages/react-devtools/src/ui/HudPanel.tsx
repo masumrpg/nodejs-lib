@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type CSSProperties, type WheelEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type WheelEvent,
+} from "react";
 import type { DevToolsStrings } from "../core/i18n";
 import type {
   BubblePosition,
@@ -8,6 +14,7 @@ import type {
   DevToolsTheme,
 } from "../types";
 import { markScanIgnored } from "../utils/scan-ignore";
+import { clampPanelDimensions } from "../utils/storage-cleaner";
 import { AlertsDrawer } from "./AlertsDrawer";
 import { CommandPalette } from "./CommandPalette";
 import {
@@ -17,8 +24,11 @@ import {
   IconClose,
   IconCommand,
   IconCopy,
+  IconDatabase,
   IconGauge,
   IconLayers,
+  IconMaximize,
+  IconMinimize,
   IconNetwork,
   IconPause,
   IconPlay,
@@ -27,12 +37,14 @@ import {
   IconTimeline,
 } from "./icons";
 import { IconButton } from "./primitives";
+import { ResizeHandles, type ResizeRect } from "./ResizeHandles";
 import { A11yTab } from "./tabs/A11yTab";
 import { ComponentsTab } from "./tabs/ComponentsTab";
 import { ConsoleTab } from "./tabs/ConsoleTab";
 import { NetworkTab } from "./tabs/NetworkTab";
 import { OverviewTab } from "./tabs/OverviewTab";
 import { SettingsTab } from "./tabs/SettingsTab";
+import { StorageTab } from "./tabs/StorageTab";
 import { TimelineTab } from "./tabs/TimelineTab";
 
 export interface HudPanelProps {
@@ -44,6 +56,7 @@ export interface HudPanelProps {
   shortcut: string | false;
   paletteShortcut: string | false;
   defaultBubble: BubblePosition;
+  storageKey: string;
   resetSettings: () => void;
   slots?: DevToolsSlots;
 }
@@ -59,14 +72,32 @@ export function HudPanel(props: HudPanelProps) {
     shortcut,
     paletteShortcut,
     defaultBubble,
+    storageKey,
     resetSettings,
     slots,
   } = props;
   const [copied, setCopied] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
-  const tabRefs = useRef<Partial<Record<DevToolsTab, HTMLButtonElement | null>>>({});
+  const [dragRect, setDragRect] = useState<ResizeRect | null>(null);
+  const [viewport, setViewport] = useState(() => ({
+    w: typeof window !== "undefined" ? window.innerWidth : 1280,
+    h: typeof window !== "undefined" ? window.innerHeight : 800,
+  }));
+  const panelRef = useRef<HTMLElement | null>(null);
+  const tabRefs = useRef<Partial<Record<DevToolsTab, HTMLButtonElement | null>>>(
+    {},
+  );
   const tabbarRef = useRef<HTMLDivElement | null>(null);
   const { settings, controls } = api;
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onResize = () => {
+      setViewport({ w: window.innerWidth, h: window.innerHeight });
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   const visibleTabs = tabs.length > 0 ? tabs : (["overview"] as const);
   const activeTab = visibleTabs.includes(settings.activeTab)
@@ -96,6 +127,10 @@ export function HudPanel(props: HudPanelProps) {
     timeline: {
       label: strings.tabs.timeline,
       icon: <IconTimeline size={14} />,
+    },
+    storage: {
+      label: strings.tabs.storage,
+      icon: <IconDatabase size={14} />,
     },
     a11y: { label: strings.tabs.a11y, icon: <IconA11y size={14} /> },
     console: { label: strings.tabs.console, icon: <IconTerminal size={14} /> },
@@ -136,6 +171,7 @@ export function HudPanel(props: HudPanelProps) {
     shortcut,
     paletteShortcut,
     defaultBubble,
+    storageKey,
     resetSettings,
   };
 
@@ -164,6 +200,12 @@ export function HudPanel(props: HudPanelProps) {
     ) : (
       <TimelineTab {...defaultTabProps} />
     );
+  } else if (activeTab === "storage") {
+    tabContent = slots?.StorageTab ? (
+      <slots.StorageTab {...slotProps} />
+    ) : (
+      <StorageTab {...defaultTabProps} />
+    );
   } else if (activeTab === "a11y") {
     tabContent = slots?.A11yTab ? (
       <slots.A11yTab {...slotProps} />
@@ -184,17 +226,88 @@ export function HudPanel(props: HudPanelProps) {
     );
   }
 
-  const panelStyle: CSSProperties =
-    settings.bubble.side === "left"
-      ? { left: 16, right: "auto" }
-      : { right: 16, left: "auto" };
-  if (defaultVertical === "top") {
-    panelStyle.top = 76;
+  const isMobile = viewport.w <= 640;
+  const panelStyle: CSSProperties = {};
+
+  if (isMobile) {
+    panelStyle.left = 12;
+    panelStyle.right = 12;
+    panelStyle.width = "auto";
+    panelStyle.maxHeight = "calc(100dvh - 104px)";
+    if (defaultVertical === "top") {
+      panelStyle.top = 76;
+      panelStyle.bottom = "auto";
+    } else {
+      panelStyle.bottom = 76;
+      panelStyle.top = "auto";
+    }
+  } else if (dragRect) {
+    panelStyle.left = dragRect.left;
+    panelStyle.top = dragRect.top;
+    panelStyle.right = "auto";
     panelStyle.bottom = "auto";
+    panelStyle.width = dragRect.width;
+    panelStyle.height = dragRect.height;
+    panelStyle.maxHeight = "none";
+  } else if (settings.panelSize.maximized) {
+    panelStyle.left = 16;
+    panelStyle.right = 16;
+    panelStyle.width = "auto";
+    panelStyle.height = Math.max(360, viewport.h - 104);
+    panelStyle.maxHeight = "none";
+    if (defaultVertical === "top") {
+      panelStyle.top = 76;
+      panelStyle.bottom = "auto";
+    } else {
+      panelStyle.bottom = 76;
+      panelStyle.top = "auto";
+    }
   } else {
-    panelStyle.bottom = 76;
-    panelStyle.top = "auto";
+    if (settings.bubble.side === "left") {
+      panelStyle.left = 16;
+      panelStyle.right = "auto";
+    } else {
+      panelStyle.right = 16;
+      panelStyle.left = "auto";
+    }
+    if (defaultVertical === "top") {
+      panelStyle.top = 76;
+      panelStyle.bottom = "auto";
+    } else {
+      panelStyle.bottom = 76;
+      panelStyle.top = "auto";
+    }
+    if (
+      settings.panelSize.width !== null ||
+      settings.panelSize.height !== null
+    ) {
+      const clamped = clampPanelDimensions(
+        settings.panelSize.width ?? 440,
+        settings.panelSize.height ?? 680,
+        viewport.w,
+        viewport.h,
+      );
+      panelStyle.width = clamped.width;
+      panelStyle.height = clamped.height;
+      panelStyle.maxHeight = "none";
+    }
   }
+
+  const toggleMaximize = () => {
+    controls.updateSettings({
+      panelSize: {
+        ...settings.panelSize,
+        maximized: !settings.panelSize.maximized,
+      },
+    });
+  };
+
+  const resetPanelSize = () => {
+    setDragRect(null);
+    controls.updateSettings({
+      panelSize: { width: null, height: null, maximized: false },
+    });
+  };
 
   const handleCopyReport = () => {
     void controls.copyReport().then((ok) => {
@@ -206,13 +319,35 @@ export function HudPanel(props: HudPanelProps) {
 
   return (
     <section
+      ref={panelRef}
       part="panel"
       className="dt-panel"
+      data-resizing={dragRect ? "true" : undefined}
       style={panelStyle}
       role="dialog"
       aria-label={strings.title}
       aria-modal="false"
     >
+      {!isMobile ? (
+        <ResizeHandles
+          panelRef={panelRef}
+          resetLabel={strings.actions.resetSize}
+          onResizeStart={(rect) => setDragRect(rect)}
+          onResizeMove={(rect) => setDragRect(rect)}
+          onResizeEnd={(rect) => {
+            setDragRect(null);
+            controls.updateSettings({
+              panelSize: {
+                width: rect.width,
+                height: rect.height,
+                maximized: false,
+              },
+            });
+          }}
+          onResetSize={resetPanelSize}
+        />
+      ) : null}
+
       <header className="dt-panel-header">
         <div className="dt-brand">
           <div className="dt-brand-mark" aria-hidden="true">
@@ -250,6 +385,23 @@ export function HudPanel(props: HudPanelProps) {
               <span className="dt-bell-badge">{unreadAlerts}</span>
             ) : null}
           </span>
+          {!isMobile ? (
+            <IconButton
+              label={
+                settings.panelSize.maximized
+                  ? strings.actions.restore
+                  : strings.actions.maximize
+              }
+              active={settings.panelSize.maximized}
+              onClick={toggleMaximize}
+            >
+              {settings.panelSize.maximized ? (
+                <IconMinimize size={14} />
+              ) : (
+                <IconMaximize size={14} />
+              )}
+            </IconButton>
+          ) : null}
           <IconButton
             label={
               settings.paused ? strings.actions.resume : strings.actions.pause

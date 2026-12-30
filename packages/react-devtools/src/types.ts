@@ -5,6 +5,7 @@ export type DevToolsTab =
   | "components"
   | "network"
   | "timeline"
+  | "storage"
   | "a11y"
   | "console"
   | "settings";
@@ -106,6 +107,12 @@ export interface BubblePosition {
   top: number | null;
 }
 
+export interface PanelSize {
+  width: number | null;
+  height: number | null;
+  maximized: boolean;
+}
+
 export interface CollectorToggles {
   vitals: boolean;
   components: boolean;
@@ -167,6 +174,7 @@ export interface DevToolsSettings {
   followHostTheme: boolean;
   collectors: CollectorToggles;
   bubble: BubblePosition;
+  panelSize: PanelSize;
   budgets: DevToolsBudgets;
   consoleGroupRepeats: boolean;
   consolePreserveOnNav: boolean;
@@ -531,6 +539,7 @@ export interface DevToolsSlots {
   ComponentsTab?: ComponentType<DevToolsSlotProps>;
   NetworkTab?: ComponentType<DevToolsSlotProps>;
   TimelineTab?: ComponentType<DevToolsSlotProps>;
+  StorageTab?: ComponentType<DevToolsSlotProps>;
   A11yTab?: ComponentType<DevToolsSlotProps>;
   ConsoleTab?: ComponentType<DevToolsSlotProps>;
   SettingsTab?: ComponentType<DevToolsSlotProps>;

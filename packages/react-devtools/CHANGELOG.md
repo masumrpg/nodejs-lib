@@ -16,13 +16,15 @@ All notable changes to `@masumdev/react-devtools` are documented here.
 - **Component Tree & Fiber Inspector + Per-Component Render Timeline**: safe read-only Fiber snapshot (`maxDepth: 3`, `maxNodes: 400`, skips DevTools Shadow DOM, serialized with `serializeArg`) and interaction-correlated per-component render timeline sub-views inside Components.
 - **Accessibility Quick Audit Tab**: on-demand (and opt-in 5s auto-scan) checks for button/link accessible names, `img` `alt`, form labels, duplicate IDs, and WCAG AA contrast ratio (`4.5:1` / `3:1`) with non-invasive Shadow DOM element highlighting.
 - **Router & State Adapters**: zero-dependency `createStoreAdapter()` and `createRouterAdapter()` factories, `routeProvider` prop, plus read-only heuristic probing for Next.js, Remix, and React Router.
-- **Command Palette & Scrollable Tab Bar**: quick tab/action switcher via `Alt+Shift+K` globally, `Ctrl/Cmd+K` when focus is inside the HUD panel, or the header icon button, with horizontal scrolling across all 7 tabs.
+- **Command Palette & Scrollable Tab Bar**: quick tab/action switcher via `Alt+Shift+K` globally, `Ctrl/Cmd+K` when focus is inside the HUD panel, or the header icon button, with horizontal scrolling across all 8 tabs.
+- **Storage & Cookie Cleaner Tab**: inspect, filter, delete individual entries, or wipe Cookies (noting `HttpOnly` limitations), `localStorage`, `sessionStorage`, IndexedDB, Cache API, and Service Workers with inline 2-step confirmation (3s timeout), DevTools settings key preservation by default, and optional reload after clear.
+- **Flexible 8-Handle Resizable HUD Panel**: resize smoothly from all 4 edges and 4 corners, toggle Maximize/Restore in the header or Command Palette, double-click any handle to reset size, persist viewport-clamped dimensions in `settings.panelSize`, and auto-adapt to full-width on `<640px`.
 
 ### Changed
 
 - Kept zero new runtime dependencies, backward-compatible `v1` settings sanitization, full `en`/`id` i18n, and automatic production stripping via `dist/prod.mjs` no-op stubs.
 - Added click-outside auto-close for the HUD panel, centralized self-exclusion (`self-filter.ts`) so DevTools and `react-scan` never appear in Resources, Network, Console, Components, Fiber Tree, Timeline, or A11y, aligned Timeline/A11y/Alerts cards to the borderless soft surface design system, fixed scrollable tab bar & filter chip wrapping, preserved lowercase route/caller pills, and prevented duplicate `longtask` budget alerts on historical `maxLongTaskMs`.
-- Expanded `apps/web` into a 7-page demo playground (`Overview`, `Performance`, `Network`, `Resources`, `Console`, `A11y`, `State & IO`) with `EN/ID` toggle and zero-leak production verification.
+- Expanded `apps/web` into an 8-page demo playground (`Overview`, `Performance`, `Network`, `Resources`, `Storage`, `Console`, `A11y`, `State & IO`) with `EN/ID` toggle and zero-leak production verification.
 
 ---
 

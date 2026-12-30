@@ -25,6 +25,7 @@ const ALL_TABS: readonly DevToolsTab[] = [
   "components",
   "network",
   "timeline",
+  "storage",
   "a11y",
   "console",
   "settings",
@@ -81,6 +82,7 @@ export function DevTools(props: DevToolsProps) {
       followHostTheme: followHostTheme ?? DEFAULT_SETTINGS.followHostTheme,
       collectors: { ...DEFAULT_SETTINGS.collectors },
       bubble: initialBubble,
+      panelSize: { width: null, height: null, maximized: false },
       budgets: { ...DEFAULT_BUDGETS, ...budgets },
     }),
     [defaultOpen, defaultTab, followHostTheme, initialBubble, budgets],
@@ -127,6 +129,7 @@ export function DevTools(props: DevToolsProps) {
       followHostTheme: followHostTheme ?? DEFAULT_SETTINGS.followHostTheme,
       collectors: { ...DEFAULT_SETTINGS.collectors },
       bubble: initialBubble,
+      panelSize: { width: null, height: null, maximized: false },
       budgets: { ...DEFAULT_BUDGETS, ...budgets },
       consoleGroupRepeats: true,
       consolePreserveOnNav: true,
@@ -303,6 +306,7 @@ export function DevTools(props: DevToolsProps) {
                 shortcut={shortcut}
                 paletteShortcut={paletteShortcut}
                 defaultBubble={initialBubble}
+                storageKey={storageKey ?? "masumdev:react-devtools:v1"}
                 resetSettings={resetSettings}
                 slots={slots}
               />

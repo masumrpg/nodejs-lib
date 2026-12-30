@@ -7,6 +7,7 @@ export interface DevToolsStrings {
     components: string;
     network: string;
     timeline: string;
+    storage: string;
     a11y: string;
     console: string;
     settings: string;
@@ -29,6 +30,10 @@ export interface DevToolsStrings {
     commandPalette: string;
     alerts: string;
     acknowledgeAll: string;
+    maximize: string;
+    restore: string;
+    resetSize: string;
+    confirm: string;
   };
   status: {
     optimal: string;
@@ -147,6 +152,27 @@ export interface DevToolsStrings {
     empty: string;
     emptyHint: string;
   };
+  storage: {
+    all: string;
+    cookies: string;
+    local: string;
+    session: string;
+    dbCache: string;
+    searchPlaceholder: string;
+    clearAll: string;
+    clearSection: string;
+    preserveDevTools: string;
+    reloadAfterClear: string;
+    httpOnlyNote: string;
+    indexedDb: string;
+    indexedDbUnsupported: string;
+    cacheApi: string;
+    serviceWorkers: string;
+    unregisterSw: string;
+    empty: string;
+    emptyHint: string;
+    preservedBadge: string;
+  };
   a11y: {
     scanNow: string;
     scanning: string;
@@ -249,6 +275,7 @@ const en: DevToolsStrings = {
     components: "Components",
     network: "Network",
     timeline: "Timeline",
+    storage: "Storage",
     a11y: "A11y",
     console: "Console",
     settings: "Settings",
@@ -271,6 +298,10 @@ const en: DevToolsStrings = {
     commandPalette: "Command palette",
     alerts: "Alerts",
     acknowledgeAll: "Acknowledge all",
+    maximize: "Maximize panel",
+    restore: "Restore panel",
+    resetSize: "Reset panel size",
+    confirm: "Confirm?",
   },
   status: {
     optimal: "Optimal",
@@ -390,6 +421,27 @@ const en: DevToolsStrings = {
     empty: "Timeline is quiet",
     emptyHint: "Long tasks, FPS drops, renders, navigation, and errors appear here.",
   },
+  storage: {
+    all: "All",
+    cookies: "Cookies",
+    local: "Local",
+    session: "Session",
+    dbCache: "DB & Cache",
+    searchPlaceholder: "Filter keys or cookies…",
+    clearAll: "Clear all",
+    clearSection: "Clear",
+    preserveDevTools: "Keep DevTools settings",
+    reloadAfterClear: "Reload after clear",
+    httpOnlyNote: "HttpOnly cookies cannot be read or cleared from client JS.",
+    indexedDb: "IndexedDB",
+    indexedDbUnsupported: "indexedDB.databases() is not supported in this browser.",
+    cacheApi: "Cache API",
+    serviceWorkers: "Service Workers",
+    unregisterSw: "Unregister all",
+    empty: "Storage is clean",
+    emptyHint: "Cookies, web storage, IndexedDB, caches, and workers appear here.",
+    preservedBadge: "DevTools",
+  },
   a11y: {
     scanNow: "Scan now",
     scanning: "Scanning…",
@@ -493,6 +545,7 @@ const id: DevToolsStrings = {
     components: "Komponen",
     network: "Jaringan",
     timeline: "Linimasa",
+    storage: "Storage",
     a11y: "A11y",
     console: "Konsol",
     settings: "Pengaturan",
@@ -515,6 +568,10 @@ const id: DevToolsStrings = {
     commandPalette: "Command palette",
     alerts: "Peringatan",
     acknowledgeAll: "Tandai dibaca",
+    maximize: "Perbesar panel",
+    restore: "Kembalikan ukuran",
+    resetSize: "Reset ukuran panel",
+    confirm: "Yakin?",
   },
   status: {
     optimal: "Optimal",
@@ -634,6 +691,27 @@ const id: DevToolsStrings = {
     alert: "Peringatan",
     empty: "Linimasa sepi",
     emptyHint: "Long task, FPS turun, render lambat, navigasi, dan error tampil di sini.",
+  },
+  storage: {
+    all: "Semua",
+    cookies: "Cookie",
+    local: "Local",
+    session: "Session",
+    dbCache: "DB & Cache",
+    searchPlaceholder: "Filter key atau cookie…",
+    clearAll: "Hapus semua",
+    clearSection: "Hapus",
+    preserveDevTools: "Pertahankan setting DevTools",
+    reloadAfterClear: "Reload setelah hapus",
+    httpOnlyNote: "Cookie HttpOnly tidak dapat dibaca atau dihapus dari JS klien.",
+    indexedDb: "IndexedDB",
+    indexedDbUnsupported: "indexedDB.databases() tidak didukung browser ini.",
+    cacheApi: "Cache API",
+    serviceWorkers: "Service Worker",
+    unregisterSw: "Copot semua",
+    empty: "Storage bersih",
+    emptyHint: "Cookie, web storage, IndexedDB, cache, dan worker tampil di sini.",
+    preservedBadge: "DevTools",
   },
   a11y: {
     scanNow: "Pindai sekarang",

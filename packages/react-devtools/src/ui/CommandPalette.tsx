@@ -117,6 +117,33 @@ export function CommandPalette(props: {
         },
       },
       {
+        id: "act-maximize",
+        label: api.settings.panelSize.maximized
+          ? strings.actions.restore
+          : strings.actions.maximize,
+        group: strings.palette.action,
+        run: () => {
+          api.controls.updateSettings({
+            panelSize: {
+              ...api.settings.panelSize,
+              maximized: !api.settings.panelSize.maximized,
+            },
+          });
+          onClose();
+        },
+      },
+      {
+        id: "act-reset-size",
+        label: strings.actions.resetSize,
+        group: strings.palette.action,
+        run: () => {
+          api.controls.updateSettings({
+            panelSize: { width: null, height: null, maximized: false },
+          });
+          onClose();
+        },
+      },
+      {
         id: "act-reset",
         label: strings.settings.resetData,
         group: strings.palette.action,

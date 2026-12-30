@@ -36,6 +36,7 @@ const INERT_SETTINGS: DevToolsSettings = {
     routes: false,
   },
   bubble: { side: "right", top: null },
+  panelSize: { width: null, height: null, maximized: false },
   budgets: { ...DEFAULT_BUDGETS },
   consoleGroupRepeats: true,
   consolePreserveOnNav: true,

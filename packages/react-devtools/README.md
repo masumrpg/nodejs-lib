@@ -48,7 +48,7 @@ export function App() {
 }
 ```
 
-During development you get a draggable bubble showing the health score, live FPS, and unacknowledged budget alert count. Click it (or press `Alt+Shift+D`) to open the HUD — press `Escape` or click outside the panel to close it automatically. It features **7 horizontally scrollable tabs** (minimum 4 visible at once), plus an **Alerts Drawer** and **Command Palette** (`Alt+Shift+K`, or `Ctrl/Cmd+K` when focus is inside the HUD):
+During development you get a draggable bubble showing the health score, live FPS, and unacknowledged budget alert count. Click it (or press `Alt+Shift+D`) to open the HUD — press `Escape` or click outside the panel to close it automatically. Resize it smoothly from **all 4 edges or 4 corners** (double-click any handle to reset, or click **Maximize / Restore** in the header; size persists and clamps cleanly to the viewport, collapsing to full-width on mobile `<640px`). It features **8 horizontally scrollable tabs** (minimum 4 visible at once), plus an **Alerts Drawer** and **Command Palette** (`Alt+Shift+K`, or `Ctrl/Cmd+K` when focus is inside the HUD):
 
 | Tab            | What it shows                                                                                                                                    |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -56,6 +56,7 @@ During development you get a draggable bubble showing the health score, live FPS
 | **Components** | `Advice` (react-scan render stats & recommendations), `Tree` (safe read-only Fiber inspector), and `Timeline` (per-component render history)      |
 | **Network**    | `fetch` & `XHR` metadata (status, method, duration, size, route), filters (`Errors`/`Slow`/`Fetch`/`XHR`), Copy URL, and redacted Copy cURL      |
 | **Timeline**   | Unified chronological stream of long tasks, FPS drops, slow renders, network errors/slow, console errors, navigation, interactions, and alerts    |
+| **Storage**    | Manual-testing cleaner for Cookies (`HttpOnly` noted), `localStorage`, `sessionStorage`, IndexedDB, Cache API, and Service Workers with 2-step confirm, DevTools key preservation, and optional reload |
 | **A11y**       | On-demand DOM quick audit (button/link names, image `alt`, labels, duplicate IDs, WCAG AA contrast ratio) with Shadow DOM element highlighting    |
 | **Console**    | Filtered/searchable logs with source filter, grouped repeats (`xN`), route tags, expandable stack traces, and preserve-on-navigation toggle       |
 | **Settings**   | Theme mode, host theme following, per-collector toggles, Console/A11y options, Performance Budgets, Export/Import JSON, Copy for AI, shortcuts    |

@@ -310,3 +310,35 @@ export function IconSparkles(props: IconProps) {
     </svg>
   );
 }
+
+export function IconDatabase(props: IconProps) {
+  markScanIgnored(props);
+  const { size = 16, ...rest } = props;
+  return (
+    <svg {...baseProps(size, rest)}>
+      <ellipse cx="12" cy="5.5" rx="7.5" ry="2.8" />
+      <path d="M4.5 5.5v13c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8v-13" />
+      <path d="M4.5 12c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8" />
+    </svg>
+  );
+}
+
+export function IconMaximize(props: IconProps) {
+  markScanIgnored(props);
+  const { size = 16, ...rest } = props;
+  return (
+    <svg {...baseProps(size, rest)}>
+      <path d="M15 4h5v5M9 20H4v-5M20 4l-6 6M4 20l6-6" />
+    </svg>
+  );
+}
+
+export function IconMinimize(props: IconProps) {
+  markScanIgnored(props);
+  const { size = 16, ...rest } = props;
+  return (
+    <svg {...baseProps(size, rest)}>
+      <path d="M14 10h5V5M10 14H5v5M19 5l-5 5M5 19l5-5" />
+    </svg>
+  );
+}

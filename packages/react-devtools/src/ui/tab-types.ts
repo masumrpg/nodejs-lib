@@ -6,5 +6,6 @@ export interface DefaultTabProps extends DevToolsSlotProps {
   shortcut: string | false;
   paletteShortcut: string | false;
   defaultBubble: BubblePosition;
+  storageKey: string;
   resetSettings: () => void;
 }

@@ -5,6 +5,7 @@ export type DemoRouteId =
   | "/performance"
   | "/network"
   | "/resources"
+  | "/storage"
   | "/console"
   | "/a11y"
   | "/state";
@@ -40,6 +41,12 @@ export const DEMO_ROUTES: readonly DemoRouteMeta[] = [
     hash: "#/resources",
     label: "Resources",
     summary: "Load images, blobs, and asset timing entries for Slow Resources.",
+  },
+  {
+    id: "/storage",
+    hash: "#/storage",
+    label: "Storage",
+    summary: "Seed & clean cookies, localStorage, sessionStorage, IndexedDB, and caches.",
   },
   {
     id: "/console",

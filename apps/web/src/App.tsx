@@ -8,6 +8,7 @@ import { OverviewPage } from "./pages/OverviewPage";
 import { PerformancePage } from "./pages/PerformancePage";
 import { ResourcesPage } from "./pages/ResourcesPage";
 import { StatePage } from "./pages/StatePage";
+import { StoragePage } from "./pages/StoragePage";
 import { DEMO_ROUTES, navigateTo, useHashRoute } from "./router";
 
 function SunIcon() {
@@ -63,6 +64,7 @@ export function App() {
   if (route === "/performance") activePage = <PerformancePage />;
   else if (route === "/network") activePage = <NetworkPage />;
   else if (route === "/resources") activePage = <ResourcesPage />;
+  else if (route === "/storage") activePage = <StoragePage />;
   else if (route === "/console") activePage = <ConsolePage />;
   else if (route === "/a11y") activePage = <A11yPage />;
   else if (route === "/state") activePage = <StatePage />;

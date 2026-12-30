@@ -71,6 +71,8 @@ describe("production stripping", () => {
     expect(code).not.toContain("NetworkCollector");
     expect(code).not.toContain("CommandPalette");
     expect(code).not.toContain("runA11yAudit");
+    expect(code).not.toContain("clearAllBrowserStorage");
+    expect(code).not.toContain("ResizeHandles");
   });
 
   it("Vite production build resolves conditional exports to the stub without plugin", async () => {

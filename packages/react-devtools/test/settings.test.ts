@@ -51,6 +51,18 @@ describe("settings", () => {
       side: "left",
       top: DEFAULT_SETTINGS.bubble.top,
     });
+    expect(
+      sanitizeSettings(
+        {
+          activeTab: "storage",
+          panelSize: { width: 640, height: -10, maximized: true },
+        },
+        DEFAULT_SETTINGS,
+      ),
+    ).toMatchObject({
+      activeTab: "storage",
+      panelSize: { width: 640, height: null, maximized: true },
+    });
   });
 
   it("round-trips settings through a storage adapter", () => {

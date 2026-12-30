@@ -7,6 +7,7 @@ import {
   type DevToolsStorage,
   type DevToolsTab,
   type DevToolsThemeMode,
+  type PanelSize,
   type SessionBaseline,
 } from "../types";
 
@@ -15,6 +16,7 @@ const TABS: readonly DevToolsTab[] = [
   "components",
   "network",
   "timeline",
+  "storage",
   "a11y",
   "console",
   "settings",
@@ -41,6 +43,11 @@ export const DEFAULT_SETTINGS: DevToolsSettings = {
   bubble: {
     side: "right",
     top: null,
+  },
+  panelSize: {
+    width: null,
+    height: null,
+    maximized: false,
   },
   budgets: { ...DEFAULT_BUDGETS },
   consoleGroupRepeats: true,
@@ -128,6 +135,21 @@ function readBubble(value: unknown, fallback: BubblePosition): BubblePosition {
   return { side, top };
 }
 
+function readPanelSize(value: unknown, fallback: PanelSize): PanelSize {
+  if (!isRecord(value)) return { ...fallback };
+  const dim = (raw: unknown, fb: number | null): number | null => {
+    if (raw === null) return null;
+    return typeof raw === "number" && Number.isFinite(raw) && raw > 0
+      ? Math.round(raw)
+      : fb;
+  };
+  return {
+    width: dim(value.width, fallback.width),
+    height: dim(value.height, fallback.height),
+    maximized: readBool(value.maximized, fallback.maximized),
+  };
+}
+
 function readBaseline(
   value: unknown,
   fallback: SessionBaseline | null,
@@ -174,6 +196,7 @@ export function sanitizeSettings(
     followHostTheme: readBool(value.followHostTheme, fallback.followHostTheme),
     collectors: readCollectors(value.collectors, fallback.collectors),
     bubble: readBubble(value.bubble, fallback.bubble),
+    panelSize: readPanelSize(value.panelSize, fallback.panelSize),
     budgets: readBudgets(value.budgets, fallback.budgets),
     consoleGroupRepeats: readBool(
       value.consoleGroupRepeats,

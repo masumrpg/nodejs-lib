@@ -1289,6 +1289,32 @@ export const DEVTOOLS_STYLES = `
 .dt-panel-header {
   flex-shrink: 0;
 }
+.dt-brand {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+.dt-title,
+.dt-subtitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dt-header-right {
+  flex-shrink: 0;
+}
+.dt-header-right .dt-icon-btn {
+  width: 28px;
+  height: 28px;
+}
+.dt-live-pill {
+  height: 26px;
+  padding: 0 8px;
+}
+@media (max-width: 460px) {
+  .dt-live-pill {
+    display: none;
+  }
+}
 .dt-tabbar {
   flex: 0 0 auto;
   min-height: calc(var(--dt-tabbar-h) + 8px);
@@ -1759,6 +1785,73 @@ export const DEVTOOLS_STYLES = `
 .dt-palette-item:hover {
   background: var(--dt-color-accent-soft);
   color: var(--dt-color-text);
+}
+
+/* ---------- Storage Cleaner & Resize Handles ---------- */
+.dt-panel[data-resizing="true"] {
+  transition: none;
+  animation: none;
+  user-select: none;
+}
+.dt-resize-handle {
+  position: absolute;
+  z-index: 30;
+  touch-action: none;
+  background: transparent;
+}
+.dt-resize-n { top: 0; left: 14px; right: 14px; height: 6px; cursor: ns-resize; }
+.dt-resize-s { bottom: 0; left: 14px; right: 14px; height: 6px; cursor: ns-resize; }
+.dt-resize-e { right: 0; top: 14px; bottom: 14px; width: 6px; cursor: ew-resize; }
+.dt-resize-w { left: 0; top: 14px; bottom: 14px; width: 6px; cursor: ew-resize; }
+.dt-resize-nw { top: 0; left: 0; width: 14px; height: 14px; cursor: nwse-resize; }
+.dt-resize-ne { top: 0; right: 0; width: 14px; height: 14px; cursor: nesw-resize; }
+.dt-resize-sw { bottom: 0; left: 0; width: 14px; height: 14px; cursor: nesw-resize; }
+.dt-resize-se { bottom: 0; right: 0; width: 14px; height: 14px; cursor: nwse-resize; }
+.dt-resize-handle:hover::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: 999px;
+  background: var(--dt-color-accent);
+  opacity: 0.25;
+}
+.dt-btn[data-confirm="true"] {
+  background: var(--dt-color-danger);
+  color: #ffffff;
+}
+.dt-storage-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--dt-color-surface-raised);
+}
+.dt-storage-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dt-storage-key {
+  font-size: 11px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dt-storage-val {
+  font-size: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .dt-resize-handle {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
