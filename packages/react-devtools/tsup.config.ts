@@ -28,6 +28,8 @@ export default defineConfig([
       theme: "src/theme.ts",
       vite: "src/plugins/vite.ts",
       webpack: "src/plugins/webpack.ts",
+      rsbuild: "src/plugins/rsbuild.ts",
+      rspack: "src/plugins/rspack.ts",
     },
     format: ["cjs", "esm"],
     dts: true,

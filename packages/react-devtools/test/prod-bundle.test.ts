@@ -31,6 +31,8 @@ describe("production stripping", () => {
       require: "./dist/prod.js",
     });
     expect(pkg.exports["./prod"]?.import).toBe("./dist/prod.mjs");
+    expect(pkg.exports["./rsbuild"]?.import).toBe("./dist/rsbuild.mjs");
+    expect(pkg.exports["./rspack"]?.import).toBe("./dist/rspack.mjs");
   });
 
   it("Vite production build with plugin never bundles HUD or react-scan sentinels", async () => {

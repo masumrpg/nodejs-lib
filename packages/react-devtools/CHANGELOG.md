@@ -2,6 +2,21 @@
 
 All notable changes to `@masumdev/react-devtools` are documented here.
 
+## 0.3.0
+
+### Added
+
+- **Rsbuild Plugin (`@masumdev/react-devtools/rsbuild`)**: native `reactDevToolsRsbuild(options?)` plugin using `api.modifyRspackConfig` with environment-aware mode detection (`mode !== "development"` fail-safe stripping to `/prod`) and zero runtime dependency on `@rsbuild/core`.
+- **Rspack Plugin & Helper (`@masumdev/react-devtools/rspack`)**: standalone `reactDevToolsRspack(options?)` compiler plugin and `getReactDevToolsRspackAlias(isProduction)` reusing shared alias-merging logic for both object and array `resolve.alias` forms.
+- **Next.js Turbopack Support (`@masumdev/react-devtools/webpack`)**: `withReactDevTools(nextConfig, options?)` now configures `turbopack.resolveAlias` (without `$` suffix) alongside `webpack(...)` so Next.js 15/16+ builds work cleanly under either bundler without webpack-config conflicts. Also exports `getReactDevToolsTurbopackAlias(isProduction)` and supports `{ turbopack: false, production?: boolean }`.
+- **Vite `enableInDevBuild` Option (`@masumdev/react-devtools/vite`)**: opt-in `reactDevTools({ enableInDevBuild: true })` keeps the dev HUD during `vite build --mode development` while continuing to strip `production` and `staging` builds (default remains `false` for maximum safety).
+
+### Changed
+
+- Updated `README.md`, subpath exports documentation, and Astro docs for Rsbuild, Rspack, Next.js Turbopack, Vite `enableInDevBuild`, and Vite-based frameworks (React Router v7, Remix, TanStack Start, Astro React islands).
+
+---
+
 ## 0.2.0
 
 ### Added

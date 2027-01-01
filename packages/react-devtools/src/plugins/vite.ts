@@ -9,6 +9,14 @@ interface ViteConfigLike {
   };
 }
 
+export interface ReactDevToolsViteOptions {
+  /**
+   * Keep the dev HUD when running `vite build --mode development`.
+   * Defaults to `false` so every `vite build` strips DevTools unless opted in.
+   */
+  enableInDevBuild?: boolean;
+}
+
 export interface ReactDevToolsVitePlugin {
   name: string;
   enforce: "pre";
@@ -22,7 +30,13 @@ export interface ReactDevToolsVitePlugin {
   };
 }
 
-function isProductionCommand(env: ViteEnv): boolean {
+function isProductionCommand(
+  env: ViteEnv,
+  options?: ReactDevToolsViteOptions,
+): boolean {
+  if (options?.enableInDevBuild && env.mode === "development") {
+    return false;
+  }
   return env.command === "build";
 }
 
@@ -34,12 +48,14 @@ function isProductionCommand(env: ViteEnv): boolean {
  *   import { reactDevTools } from "@masumdev/react-devtools/vite";
  *   plugins: [react(), reactDevTools()]
  */
-export function reactDevTools(): ReactDevToolsVitePlugin {
+export function reactDevTools(
+  options?: ReactDevToolsViteOptions,
+): ReactDevToolsVitePlugin {
   return {
     name: "masumdev-react-devtools",
     enforce: "pre",
     config(_config, env) {
-      const production = isProductionCommand(env);
+      const production = isProductionCommand(env, options);
       const aliases: Array<{ find: RegExp; replacement: string }> = [
         {
           find: /^@masumdev\/react-devtools$/,
