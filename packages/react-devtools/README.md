@@ -107,9 +107,15 @@ export default defineConfig({
 });
 ```
 
-The plugin aliases the package to the no-op stub during `vite build` and to the full HUD during `vite dev`.
+The plugin aliases the package to the no-op stub during `vite build` and to the full HUD during `vite dev`. It also works out of the box with Vite-based frameworks (React Router v7, Remix, TanStack Start, and Astro React islands).
 
-### Next.js / Webpack
+To keep the HUD when running `vite build --mode development`:
+
+```ts
+reactDevTools({ enableInDevBuild: true });
+```
+
+### Next.js (Turbopack & Webpack) / Webpack
 
 ```ts
 // next.config.ts
@@ -120,11 +126,41 @@ export default withReactDevTools({
 });
 ```
 
-For custom Webpack configs use `getReactDevToolsWebpackAlias(isProduction)`.
+`withReactDevTools()` configures both `webpack(...)` and `turbopack.resolveAlias` (for Next.js 15/16+) so builds work cleanly under either bundler without triggering Turbopack's webpack-config error. Pass `{ turbopack: false }` to opt out of Turbopack aliasing, or `{ production: true | false }` to override detection.
+
+For custom configs use `getReactDevToolsWebpackAlias(isProduction)` or `getReactDevToolsTurbopackAlias(isProduction)`.
+
+### Rsbuild
+
+```ts
+// rsbuild.config.ts
+import { defineConfig } from "@rsbuild/core";
+import { pluginReact } from "@rsbuild/plugin-react";
+import { reactDevToolsRsbuild } from "@masumdev/react-devtools/rsbuild";
+
+export default defineConfig({
+  plugins: [pluginReact(), reactDevToolsRsbuild()],
+});
+```
+
+Supports single- and multi-environment Rsbuild configurations and strips DevTools in every mode other than `"development"` (override with `{ production: true | false }`).
+
+### Rspack
+
+```ts
+// rspack.config.ts
+import { reactDevToolsRspack } from "@masumdev/react-devtools/rspack";
+
+export default {
+  plugins: [reactDevToolsRspack()],
+};
+```
+
+For manual alias wiring use `getReactDevToolsRspackAlias(isProduction)`. Both object and array `resolve.alias` formats are preserved.
 
 ### Other bundlers
 
-Ensure your production bundler resolves the `production` export condition (most do when `mode: "production"` / `NODE_ENV=production`). The runtime entry also checks `process.env.NODE_ENV` before lazily importing the dev implementation, but conditional exports are what keep the code out of the bundle completely.
+Rollup, esbuild, Parcel, Bun, and Farm resolve the `production` / `development` export conditions automatically (when `mode: "production"` / `NODE_ENV=production`). The runtime entry also checks `process.env.NODE_ENV` before lazily importing the dev implementation, while conditional exports keep the HUD code out of the bundle completely.
 
 ## Theming
 
@@ -188,7 +224,7 @@ import { DevTools } from "@masumdev/react-devtools";
 For a fully custom UI without the built-in HUD:
 
 ```tsx
-import { useDevTools } from "@masumdev/react-devtools";
+import { useDevTools } from "@masumdev/react-devtools/dev";
 
 function MyDevTools() {
   const { vitals, components, logs, health, controls } = useDevTools({
@@ -244,14 +280,16 @@ Open state, active tab, paused state, outlines, theme mode, host-theme following
 
 ## Exports
 
-| Subpath                            | Contents                                                                       |
-| ---------------------------------- | ------------------------------------------------------------------------------ |
-| `@masumdev/react-devtools`         | `DevTools`, `useDevTools`, types, `DEFAULT_THRESHOLDS`                         |
-| `@masumdev/react-devtools/dev`     | Full implementation plus collectors, advisor, serializer, theme tokens/helpers |
-| `@masumdev/react-devtools/prod`    | No-op `DevTools` and inert `useDevTools`                                       |
-| `@masumdev/react-devtools/theme`   | `lightTheme`, `darkTheme`, `resolveTheme`, `themeToCssVars`, etc.              |
-| `@masumdev/react-devtools/vite`    | `reactDevTools()` Vite plugin                                                  |
-| `@masumdev/react-devtools/webpack` | `withReactDevTools()`, `getReactDevToolsWebpackAlias()`                        |
+| Subpath                            | Contents                                                                                                 |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `@masumdev/react-devtools`         | `DevTools`, `createStoreAdapter`, `createRouterAdapter`, `DEFAULT_BUDGETS`, `DEFAULT_THRESHOLDS`, types  |
+| `@masumdev/react-devtools/dev`     | Full implementation plus `useDevTools`, collectors, advisor, serializer, and theme tokens/helpers        |
+| `@masumdev/react-devtools/prod`    | No-op `DevTools` and inert `useDevTools`                                                                 |
+| `@masumdev/react-devtools/theme`   | `lightTheme`, `darkTheme`, `resolveTheme`, `themeToCssVars`, etc.                                        |
+| `@masumdev/react-devtools/vite`    | `reactDevTools(options?)` Vite plugin (supports `enableInDevBuild`)                                      |
+| `@masumdev/react-devtools/webpack` | `withReactDevTools()`, `getReactDevToolsWebpackAlias()`, `getReactDevToolsTurbopackAlias()`              |
+| `@masumdev/react-devtools/rsbuild` | `reactDevToolsRsbuild(options?)` native Rsbuild plugin                                                   |
+| `@masumdev/react-devtools/rspack`  | `reactDevToolsRspack(options?)` Rspack plugin and `getReactDevToolsRspackAlias()`                        |
 
 ## How it works
 

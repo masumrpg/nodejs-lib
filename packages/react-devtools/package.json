@@ -1,6 +1,6 @@
 {
   "name": "@masumdev/react-devtools",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A polished, dev-only in-app React DevTools HUD for web apps. Track FPS, Web Vitals, unnecessary renders, and console output with automatic production stripping and full theming/customization support.",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
@@ -40,6 +40,16 @@
       "types": "./dist/webpack.d.ts",
       "import": "./dist/webpack.mjs",
       "require": "./dist/webpack.js"
+    },
+    "./rsbuild": {
+      "types": "./dist/rsbuild.d.ts",
+      "import": "./dist/rsbuild.mjs",
+      "require": "./dist/rsbuild.js"
+    },
+    "./rspack": {
+      "types": "./dist/rspack.d.ts",
+      "import": "./dist/rspack.mjs",
+      "require": "./dist/rspack.js"
     },
     "./theme": {
       "types": "./dist/theme.d.ts",
